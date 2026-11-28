@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { onRequestGet as publicEventsGet } from "../functions/api/events.js";
 import { onRequestPatch as adminEventsPatch } from "../functions/api/admin/events.js";
 import { onRequestPost as publicSubmissionPost } from "../functions/api/submissions.js";
+import { onRequestGet as sitemapGet } from "../functions/sitemap.xml.js";
 
 const token="test-admin-token-that-is-at-least-32-characters-long";
 const jsonRequest=(url,body,headers={})=>new Request(url,{method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify(body)});
@@ -48,4 +49,15 @@ test("public submission rejects malformed email addresses",async()=>{
   const response=await publicSubmissionPost({request:jsonRequest("https://example.test/api/submissions",{title:"Community public event",city:"Example City",state_code:"CA",starts_at:"2099-01-15T10:00:00Z",source_url:"https://organizer.example/event",submitter_email:"bad@"}),env:{DB:{},TURNSTILE_SECRET:"test"}});
   assert.equal(response.status,400);
   assert.match((await response.json()).error,/valid email address/);
+});
+
+test("sitemap safely escapes event slugs and ignores invalid last-modified dates",async()=>{
+  const DB={prepare(query){return{all:async()=>query.includes("SELECT slug")?{results:[{slug:"event-a&b",updated_at:"not-a-date"}]}:{results:[{state_code:"CA",lastmod:"not-a-date"}]}}}};
+  const response=await sitemapGet({env:{DB}});
+  const xml=await response.text();
+  assert.equal(response.status,200);
+  assert.match(xml,/event-a&amp;b/);
+  assert.match(xml,/\/state\/CA\//);
+  assert.doesNotMatch(xml,/Invalid Date/);
+  assert.match(xml,/\/guide\/what-is-no-kings-protest\//);
 });
