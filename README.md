@@ -4,7 +4,8 @@ An independent directory for publicly announced event information. This project 
 
 ## Current foundation
 
-- Static, mobile-first homepage in `index.html`.
+- Static, mobile-first homepage in `index.html` with a real 50-state geographic map and city/state/ZIP search.
+- The map resolves the current Census boundary file from the upstream dataset metadata rather than relying on a hard-coded version URL.
 - Cloudflare Pages Functions API in `functions/api/`.
 - D1 schema migration in `migrations/0001_initial_schema.sql`.
 - Event records are private by default (`pending`) and only `verified` or `updated` future records are returned by the public API.
@@ -97,11 +98,11 @@ Publishing requires an explicit source-confirmation flag and a valid HTTPS sourc
 - Publish only public venue information. Never collect or expose private gathering locations.
 - Keep cancelled, completed and rejected records out of the upcoming public feed.
 - Do not imply affiliation with or endorsement by the No Kings organization.
-- Before launch, add rate limiting, a stronger admin access layer (such as Cloudflare Access), privacy/terms/editorial pages and automated tests.
+- Before launch, add rate limiting and a stronger admin access layer (such as Cloudflare Access), and review privacy/terms/contact/retention details against the deployed service.
 
 ## Map data and attribution
 
-The interactive state map uses the 2025 U.S. Census cartographic boundary dataset served as GeoJSON by Visualize Data. The source dataset is U.S. Census Bureau public-domain cartographic data. Required credit: “Source: U.S. Census Bureau, 2025 Cartographic Boundary Files. Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.” The map uses the version-pinned file endpoint documented in `index.html`; verify the upstream version and response before each major release.
+The interactive state map uses the 2025 U.S. Census cartographic boundary dataset served as GeoJSON by Visualize Data. The source dataset is U.S. Census Bureau public-domain cartographic data. Required credit: “Source: U.S. Census Bureau, 2025 Cartographic Boundary Files. Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.” The browser first reads the dataset metadata endpoint and then loads the listed `states-20m` GeoJSON file, so the version/path is resolved from the provider rather than hard-coded. The map checks that 50 state geometries are present before rendering. The required credit is displayed below the map.
 
 ## Additional public pages
 
@@ -121,4 +122,4 @@ The interactive state map uses the 2025 U.S. Census cartographic boundary datase
 - Configure Turnstile site and secret keys before enabling public submissions.
 - Review privacy, terms, contact/correction process and retention details against actual services before launch.
 - Confirm upstream boundary API and ZIP lookup service availability; test the map, ZIP search, state pages, event pages and sitemap on mobile and desktop.
-- Add automated API tests and monitor error logs before opening submissions.
+- API regression tests run through GitHub Actions on pushes and pull requests (`npm test`). Review the Actions result after each change and monitor Cloudflare error logs before opening submissions.
