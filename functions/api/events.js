@@ -25,7 +25,7 @@ export async function onRequestGet({ request, env }) {
     source_url, source_label, status, verified_at, last_checked_at,
     published_at, updated_at
     FROM events
-    WHERE status IN ('verified','updated') AND starts_at >= datetime('now')`;
+    WHERE status IN ('verified','updated') AND julianday(starts_at) >= julianday('now')`;
   const values = [];
 
   if (state) {
