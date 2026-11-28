@@ -113,7 +113,7 @@
         });
       }catch(error){showEmpty("Event directory temporarily unavailable");addText(results,"p","The event service has not been configured or is temporarily unavailable. Please try again later.","muted");}
     }
-    function selectState(code){
+    function selectState(code, cityFilter=""){
       const state=states.find(s=>s[1]===code);if(!state)return;
       mapSvg.querySelectorAll(".state-shape").forEach(path=>path.setAttribute("aria-pressed",String(path.dataset.code===code)));
       stateSelect.value=code;
@@ -122,7 +122,7 @@
       document.getElementById("state-status").textContent="Verified directory";
       document.getElementById("state-detail").textContent="Only records checked and approved by an editor can appear.";
       const stateLink=document.getElementById("state-page-link");stateLink.href="/state/"+code+"/";stateLink.textContent="Open "+state[0]+" event page →";
-      loadEvents({state:code});document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});
+      loadEvents({state:code,...(cityFilter?{city:cityFilter}:{})});document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});
     }
     states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});
     stateSelect.addEventListener("change",()=>selectState(stateSelect.value));
@@ -173,7 +173,7 @@
           if(!response.ok)throw new Error("ZIP code not found");
           const place=await response.json();const item=(place.places||[])[0];if(!item)throw new Error("ZIP code not found");
           const code=item["state abbreviation"];const city=item["place name"];
-          if(states.some(s=>s[1]===code)){selectState(code);loadEvents({state:code,city});}
+          if(states.some(s=>s[1]===code)){selectState(code,city);}
           else showEmpty("No matching U.S. state found for this ZIP code.");
         }catch(error){showEmpty("ZIP code could not be matched. Check the 5-digit code and try again.");}
         return;
