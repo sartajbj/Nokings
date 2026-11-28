@@ -51,6 +51,15 @@ export async function onRequestPost({ request, env }) {
   const starts = String(body.starts_at || "").trim();
   const source = String(body.source_url || "").trim();
   const ends = body.ends_at ? String(body.ends_at).trim() : null;
+  const latitude = body.latitude === undefined || body.latitude === null || body.latitude === "" ? null : Number(body.latitude);
+  const longitude = body.longitude === undefined || body.longitude === null || body.longitude === "" ? null : Number(body.longitude);
+  const locationPrecision = String(body.location_precision || (latitude !== null ? "venue" : "unspecified"));
+  if ((latitude === null) !== (longitude === null) ||
+      (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+       !Number.isFinite(longitude) || longitude < -180 || longitude > 180)) ||
+      !["exact","venue","city","unspecified"].includes(locationPrecision)) {
+    return reply({ error: "Provide a valid latitude/longitude pair and location precision." }, 400);
+  }
 
   if (title.length < 5 || title.length > 160) return reply({ error: "Title must be 5–160 characters." }, 400);
   if (summary.length < 20 || summary.length > 2000) return reply({ error: "Summary must be 20–2,000 characters." }, 400);
@@ -70,14 +79,14 @@ export async function onRequestPost({ request, env }) {
       env.DB.prepare(`INSERT INTO events
         (id, slug, title, summary, city, state_code, venue_name, public_address,
          starts_at, ends_at, timezone, organizer_name, source_url, source_label,
-         status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
+         status, created_at, updated_at, latitude, longitude, location_precision)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`)
         .bind(id, slug, title, summary, city, state,
           body.venue_name ? String(body.venue_name).slice(0,160) : null,
           body.public_address ? String(body.public_address).slice(0,240) : null,
           starts, ends, body.timezone ? String(body.timezone).slice(0,80) : null,
           body.organizer_name ? String(body.organizer_name).slice(0,160) : null,
-          source, body.source_label ? String(body.source_label).slice(0,160) : null, now, now),
+          source, body.source_label ? String(body.source_label).slice(0,160) : null, now, now, latitude, longitude, locationPrecision),
       env.DB.prepare(`INSERT INTO event_audit_log (id,event_id,action,new_status,note,actor,created_at)
         VALUES (?,?,'created','pending','Created for review','admin',?)`)
         .bind(crypto.randomUUID(), id, now)
