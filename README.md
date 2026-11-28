@@ -7,7 +7,7 @@ An independent directory for publicly announced event information. This project 
 - Static, mobile-first homepage in `index.html` with a real 50-state geographic map and city/state/ZIP search.
 - The map resolves the current Census boundary file from the upstream dataset metadata rather than relying on a hard-coded version URL.
 - Cloudflare Pages Functions API in `functions/api/`.
-- D1 schema migration in `migrations/0001_initial_schema.sql`.
+- D1 schema migrations in `migrations/0001_initial_schema.sql` and `migrations/0002_map_coordinates_and_seed_event.sql` (map coordinates plus the source-checked Dec. 5, 2026 Surprise listing).
 - Event records are private by default (`pending`) and only `verified` or `updated` future records are returned by the public API.
 - Status changes are recorded in `event_audit_log`.
 
@@ -16,7 +16,7 @@ An independent directory for publicly announced event information. This project 
 1. Connect this repository to Cloudflare Pages and deploy the `main` branch.
 2. Create a Cloudflare D1 database for this project.
 3. In Pages project **Settings → Functions → D1 database bindings**, bind the database to the variable name `DB`.
-4. Apply `migrations/0001_initial_schema.sql` to that D1 database using Wrangler or the Cloudflare dashboard.
+4. Apply migrations in order: `0001_initial_schema.sql`, then `0002_map_coordinates_and_seed_event.sql`, using Wrangler or the Cloudflare dashboard. Do not skip or re-run the `ALTER TABLE` migration.
 5. Add a Pages secret named `ADMIN_TOKEN`. Use a long random value of at least 32 characters. Never commit this value to Git.
 6. Redeploy after configuring the binding and secret.
 
@@ -62,11 +62,14 @@ Example JSON:
   "public_address": "Public venue address",
   "organizer_name": "Organizer name",
   "source_url": "https://example.org/public-event-page",
-  "source_label": "Organizer event page"
+  "source_label": "Organizer event page",
+  "latitude": 34.0522,
+  "longitude": -118.2437,
+  "location_precision": "city"
 }
 ```
 
-New records are always saved as `pending`. They are not public until reviewed.
+New records are always saved as `pending`. They are not public until reviewed. Optional map coordinates must be supplied as a valid latitude/longitude pair. Set `location_precision` to `city`, `venue`, or `exact`; city-level markers must never imply an exact meeting point.
 
 ### Change event status
 
@@ -94,6 +97,7 @@ Publishing requires an explicit source-confirmation flag and a valid HTTPS sourc
 - Do not invent events, dates, locations, attendance figures or organizer details.
 - Record a public source for every event.
 - Verify event date, time, city and public venue before publishing.
+- Map markers are shown only for records with coordinates. Clearly label city-level coordinates as approximate; never infer or expose RSVP-only/private meeting locations.
 - Re-check event status before its scheduled date and record meaningful changes.
 - Publish only public venue information. Never collect or expose private gathering locations.
 - Keep cancelled, completed and rejected records out of the upcoming public feed.
