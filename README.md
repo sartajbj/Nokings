@@ -32,7 +32,7 @@ Optional query parameters:
 
 Only future events in `verified` or `updated` status are returned.
 
-### Create a pending event
+### Public event submissions\n\n\`POST /api/submissions\` accepts future event suggestions only after successful Cloudflare Turnstile verification. It stores suggestions in the moderation queue; it does not publish them. Configure the Turnstile site key in the browser form and `TURNSTILE_SECRET` as a Pages secret before opening submissions. The form is intentionally closed until both are configured.\n\n### Admin dashboard\n\nOpen `/admin/` on the deployed site. The dashboard uses the `ADMIN_TOKEN` secret and keeps the entered token in page memory only. It supports reviewing pending event records, reviewing community submissions, and adding new pending records. Protect the route further with Cloudflare Access before public launch.\n\n### Create a pending event
 
 `POST /api/admin/events`
 
