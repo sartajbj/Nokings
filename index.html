@@ -154,7 +154,7 @@
       });
       if(!window.d3||!d3.geoAlbersUsa)throw new Error("Map projection library unavailable");
     }
-    let mapScale=1,mapX=0,mapY=0,mapWasDragged=false,mapProjection=null,mapEvents=[];
+    let mapScale=1,mapX=0,mapY=0,mapWasDragged=false,suppressMapClick=false,mapProjection=null,mapEvents=[];
     function applyMapTransform(layer){layer.setAttribute("transform","translate("+mapX+" "+mapY+") scale("+mapScale+")");}
     function setupMapControls(layer){
       const zoom=(factor)=>{const next=Math.max(1,Math.min(4,mapScale*factor));const ratio=next/mapScale;mapX=480-(480-mapX)*ratio;mapY=310-(310-mapY)*ratio;mapScale=next;if(mapScale===1){mapX=0;mapY=0;}applyMapTransform(layer);};
@@ -164,15 +164,16 @@
       let start=null;
       mapSvg.addEventListener("pointerdown",event=>{start={x:event.clientX,y:event.clientY,ox:mapX,oy:mapY,id:event.pointerId};mapWasDragged=false;mapSvg.setPointerCapture(event.pointerId);});
       mapSvg.addEventListener("pointermove",event=>{if(!start||start.id!==event.pointerId)return;const dx=event.clientX-start.x,dy=event.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>5)mapWasDragged=true;const rect=mapSvg.getBoundingClientRect();mapX=start.ox+dx*960/rect.width;mapY=start.oy+dy*620/rect.height;if(mapWasDragged)applyMapTransform(layer);});
-      const end=event=>{if(start&&start.id===event.pointerId){start=null;}};
-      mapSvg.addEventListener("pointerup",end);mapSvg.addEventListener("pointercancel",end);mapSvg.addEventListener("click",()=>{if(mapWasDragged){mapWasDragged=false;}},{capture:true});
+      const end=event=>{if(start&&start.id===event.pointerId){if(mapWasDragged){suppressMapClick=true;setTimeout(()=>{suppressMapClick=false;},250);}start=null;}};
+      mapSvg.addEventListener("pointerup",end);mapSvg.addEventListener("pointercancel",end);
+      mapSvg.addEventListener("click",event=>{if(suppressMapClick){event.preventDefault();event.stopImmediatePropagation();suppressMapClick=false;}},{capture:true});
     }
     function renderMapMarkers(){
       const markerLayer=document.getElementById("map-event-markers");
       if(!markerLayer||!mapProjection)return;
       markerLayer.replaceChildren();
       const ns="http://www.w3.org/2000/svg";
-      mapEvents.filter(ev=>Number.isFinite(Number(ev.latitude))&&Number.isFinite(Number(ev.longitude))).forEach(ev=>{
+      mapEvents.filter(ev=>ev.latitude!==null&&ev.latitude!==undefined&&ev.longitude!==null&&ev.longitude!==undefined&&ev.latitude!==""&&ev.longitude!==""&&Number.isFinite(Number(ev.latitude))&&Number.isFinite(Number(ev.longitude))).forEach(ev=>{
         const point=mapProjection([Number(ev.longitude),Number(ev.latitude)]);if(!point)return;
         const marker=document.createElementNS(ns,"circle");marker.setAttribute("cx",point[0]);marker.setAttribute("cy",point[1]);marker.setAttribute("r","7");
         marker.setAttribute("class","map-event-marker");marker.setAttribute("tabindex","0");marker.setAttribute("role","link");
