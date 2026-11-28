@@ -154,7 +154,7 @@ export async function onRequestGet({ request, env }) {
   try {
     const rows = await env.DB.prepare(`SELECT id,slug,title,summary,city,state_code,venue_name,
       public_address,starts_at,ends_at,timezone,organizer_name,source_url,source_label,
-      status,created_at,updated_at
+      status,created_at,updated_at,latitude,longitude,location_precision
       FROM events WHERE status = ? ORDER BY starts_at ASC LIMIT 100`).bind(status).all();
     return reply({ events: rows.results || [], count: (rows.results || []).length });
   } catch {
