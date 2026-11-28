@@ -32,7 +32,15 @@ Optional query parameters:
 
 Only future events in `verified` or `updated` status are returned.
 
-### Public event submissions\n\n\`POST /api/submissions\` accepts future event suggestions only after successful Cloudflare Turnstile verification. It stores suggestions in the moderation queue; it does not publish them. Configure the Turnstile site key in the browser form and `TURNSTILE_SECRET` as a Pages secret before opening submissions. The form is intentionally closed until both are configured.\n\n### Admin dashboard\n\nOpen `/admin/` on the deployed site. The dashboard uses the `ADMIN_TOKEN` secret and keeps the entered token in page memory only. It supports reviewing pending event records, reviewing community submissions, and adding new pending records. Protect the route further with Cloudflare Access before public launch.\n\n### Create a pending event
+### Public event submissions
+
+`POST /api/submissions` accepts future event suggestions only after successful Cloudflare Turnstile verification. It stores suggestions in the moderation queue; it does not publish them. Configure the Turnstile site key in the browser form and `TURNSTILE_SECRET` as a Pages secret before opening submissions. The form is intentionally closed until both are configured.
+
+### Admin dashboard
+
+Open `/admin/` on the deployed site. The dashboard uses the `ADMIN_TOKEN` secret and keeps the entered token in page memory only. It supports reviewing pending event records, reviewing community submissions, and adding new pending records. Protect the route further with Cloudflare Access before public launch.
+
+### Create a pending event
 
 `POST /api/admin/events`
 
@@ -91,6 +99,26 @@ Publishing requires an explicit source-confirmation flag and a valid HTTPS sourc
 - Do not imply affiliation with or endorsement by the No Kings organization.
 - Before launch, add rate limiting, a stronger admin access layer (such as Cloudflare Access), privacy/terms/editorial pages and automated tests.
 
-## Attribution
+## Map data and attribution
 
-The current homepage design and application code are original project work. Any third-party datasets or map geometry added later must have their source and license reviewed and documented before use.
+The interactive state map uses the 2025 U.S. Census cartographic boundary dataset served as GeoJSON by Visualize Data. The source dataset is U.S. Census Bureau public-domain cartographic data. Required credit: “Source: U.S. Census Bureau, 2025 Cartographic Boundary Files. Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.” The map uses the version-pinned file endpoint documented in `index.html`; verify the upstream version and response before each major release.
+
+## Additional public pages
+
+- `/state/CA/` — server-rendered state directory (replace CA with a valid state code).
+- `/event/{slug}/` — server-rendered event detail page; only reviewed event statuses are exposed.
+- `/archive/` — completed and cancelled event archive.
+- `/guide/what-is-no-kings-protest/` — neutral, sourced explainer.
+- `/resources/` — practical visitor checklist and a client-side blank sign-printing template.
+- `/sitemap.xml` — generated from core pages and eligible event/state records.
+
+## Launch checklist
+
+- Verify Cloudflare Pages deployment and custom-domain routing.
+- Bind D1 as `DB` and apply the migration.
+- Set `ADMIN_TOKEN` as a Pages secret (32+ random characters).
+- Configure Cloudflare Access in front of `/admin/*` and rate limits for public APIs.
+- Configure Turnstile site and secret keys before enabling public submissions.
+- Review privacy, terms, contact/correction process and retention details against actual services before launch.
+- Confirm upstream boundary API and ZIP lookup service availability; test the map, ZIP search, state pages, event pages and sitemap on mobile and desktop.
+- Add automated API tests and monitor error logs before opening submissions.
