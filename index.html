@@ -42,7 +42,7 @@
 </style>
 </head>
 <body id="top">
-  <div class="topbar"><div class="wrap"><span>Independent public-event information directory</span><a href="#verification">How event information is checked</a></div></div>
+  
   <header><div class="wrap nav">
     <a class="brand" href="/" aria-label="No Kings Protest Map home"><span class="brandmark" aria-hidden="true">⌖</span><span>No Kings <b>Protest</b><small>No Kings Protests • Events • Map • Updates Across the USA</small></span></a>
     <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open navigation">☰</button>
@@ -204,12 +204,17 @@
         if(!metadataResponse.ok)throw new Error("Boundary dataset metadata unavailable");
         const metadata=await metadataResponse.json();
         const files=Array.isArray(metadata.downloads)?metadata.downloads:[];
+        // Metadata versions may expose the filename and URL under different fields.
+        // Inspect all descriptive fields instead of trusting only the first non-empty one.
         const boundaryFile=files.find(file=>{
-          const label=String(file.name||file.path||file.url||"").toLowerCase();
-          return label.includes("states-20m")&&label.endsWith(".geojson");
+          const label=[file.name,file.path,file.url,file.download_url,file.downloadUrl,file.href]
+            .filter(Boolean).join(" ").toLowerCase();
+          return /states?[-_/ ]?20m/.test(label)&&/\\.geojson(?:\\?|$)/.test(label);
         });
-        if(!boundaryFile||!boundaryFile.url)throw new Error("The 1:20m state boundary file was not listed by the dataset.");
-        const url=new URL(boundaryFile.url,"https://api.visualizedata.dev").href;
+        if(!boundaryFile)throw new Error("The 1:20m state boundary file was not listed by the dataset.");
+        const fileLocation=boundaryFile.url||boundaryFile.download_url||boundaryFile.downloadUrl||boundaryFile.href||boundaryFile.path;
+        if(!fileLocation)throw new Error("The state boundary file has no download location.");
+        const url=new URL(fileLocation,"https://api.visualizedata.dev").href;
         const response=await fetch(url,{headers:{"accept":"application/geo+json, application/json"}});
         if(!response.ok)throw new Error("Boundary geometry unavailable");
         const geo=await response.json();
@@ -244,7 +249,9 @@
         mapSvg.hidden=false;mapStatus.hidden=true;
         renderMapMarkers();
       }catch(error){
-        mapStatus.textContent="The geographic map could not load right now. Use the accessible state selector below to browse verified listings.";
+        // Keep a useful fallback for visitors and a diagnostic in the browser console.
+        console.error("Interactive U.S. map failed to initialize:",error);
+        mapStatus.textContent="The interactive map is temporarily unavailable. Please use the state selector below while we restore the map.";
         mapStatus.classList.add("map-error");
       }
     }
