@@ -29,9 +29,9 @@
     @media(max-width:760px){.links{gap:12px}.links a:not(.nav-cta){display:none}.nav{height:66px}.hero-inner{padding:55px 0}.hero p{font-size:16px}.trustgrid{grid-template-columns:1fr;gap:12px;padding:15px 0}.explorer{grid-template-columns:1fr}.stategrid{grid-template-columns:repeat(8,minmax(0,1fr))}.featuregrid{grid-template-columns:1fr}.aboutband{grid-template-columns:1fr;padding:24px}.footgrid{flex-direction:column}.sectionhead{align-items:start;flex-direction:column}}
     @media(max-width:420px){.wrap{width:min(100% - 28px,1160px)}.searchbox{flex-direction:column}.searchbox button{width:100%}.stategrid{grid-template-columns:repeat(6,minmax(0,1fr))}.mapcard,.sidepanel{padding:17px}.topbar .wrap{font-size:10px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
-  </style>
+      .event-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.eventcard{padding:20px}.eventcard h3{margin:10px 0 3px;font-size:19px}.eventcard p{margin:6px 0}.eventcard-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.event-date{font-size:13px;color:var(--muted)}.event-location{font-weight:650}.source-link{display:inline-block;margin-top:10px;color:#174e91;font-weight:650;text-decoration:underline;text-underline-offset:3px}.muted{color:var(--muted);font-size:13px}@media(max-width:700px){.event-results{grid-template-columns:1fr}}</style>
 </head>
-<body>
+<body id="top">
   <div class="topbar"><div class="wrap"><span>Independent public-event information directory</span><a href="#verification">How event information is checked</a></div></div>
   <header><div class="wrap nav">
     <a class="brand" href="/" aria-label="No Kings Protest Map home"><span class="brandmark" aria-hidden="true">⌖</span><span>No Kings Protest Map<small>Independent event directory</small></span></a>
@@ -41,8 +41,8 @@
     <span class="eyebrow"><i class="dot"></i> Public event information across the United States</span>
     <h1>Find No Kings protest events near you.</h1>
     <p>Explore publicly announced event information by city or state. Check the original source, event status and latest update before making plans.</p>
-    <form class="searchbox" id="event-search" role="search"><label for="place-search" class="sr-only" style="position:absolute;left:-9999px">Search by city, state or ZIP code</label><input id="place-search" type="search" placeholder="Enter a city, state or ZIP code" autocomplete="postal-code"><button type="submit">Find events</button></form>
-    <p class="searchhint">Search is being prepared. We will only display events with a traceable public source.</p>
+    <form class="searchbox" id="event-search" role="search"><label for="place-search" class="sr-only" style="position:absolute;left:-9999px">Search by city, state or ZIP code</label><input id="place-search" type="search" placeholder="Enter a city or state abbreviation" autocomplete="off"><button type="submit">Find events</button></form>
+    <p class="searchhint">Search verified listings by city or two-letter state code. ZIP-code search is not available yet.</p>
   </div></section>
   <div class="trustline"><div class="wrap trustgrid">
     <div class="trustitem"><span class="trusticon">✓</span><span>Source-linked event information</span></div>
@@ -52,7 +52,7 @@
   <main class="wrap">
     <section class="section" id="find-events">
       <div class="sectionhead"><div><span class="kicker">Upcoming listings</span><h2>Verified events</h2><p>Only confirmed, publicly announced events belong in this directory.</p></div></div>
-      <div class="card eventempty"><div class="emptyicon" aria-hidden="true">⌕</div><h3>No verified upcoming events listed yet</h3><p>We have not published an upcoming event until its date, public location and source can be checked. Check back for verified updates or use the official source links when planning.</p><span class="pill">No unverified dates displayed</span></div>
+      <div id="event-results" class="event-results" aria-live="polite"><div class="card eventempty"><div class="emptyicon" aria-hidden="true">⌕</div><h3>Loading verified event directory…</h3><p>Only public listings with a source and a verified status are displayed.</p></div></div>
     </section>
     <section class="section" id="usa-map">
       <div class="sectionhead"><div><span class="kicker">Explore by location</span><h2>Explore events by state</h2><p>Select a state to explore its public event listings when available.</p></div></div>
@@ -73,16 +73,60 @@
       <div class="aboutband"><div><span class="kicker" style="color:#ff9da4">Our standard</span><h2>Clear sources. Honest status. No invented events.</h2><p>Every published listing should identify its public source and show when it was last checked. If information is incomplete or cannot be confirmed, it stays unpublished or is clearly marked as unverified.</p></div><div class="abouttag"><strong>Independent project</strong><br>This website is an independent information directory. It is not the official No Kings organization, an event organizer or an endorsement of any group.</div></div>
     </section>
     <section class="section" id="submit">
-      <div class="sectionhead"><div><span class="kicker">Community corrections</span><h2>Suggest an event or correction</h2><p>Submission and moderation tools will be enabled after the secure review workflow is ready.</p></div></div>
-      <div class="card notice"><span class="notice-icon">i</span><div><strong>Submissions are not live yet</strong><p>We are building a review process to check source links, dates and public venue details before anything is published. Private gathering locations will not be requested or displayed.</p></div></div>
+      <div class="sectionhead"><div><span class="kicker">Community corrections</span><h2>Suggest an event or correction</h2><p>Public submissions will open after anti-spam protection is configured. Every suggestion will be reviewed before publication.</p></div></div>
+      <div class="card notice"><span class="notice-icon">i</span><div><strong>Submissions are temporarily closed</strong><p>We are finishing anti-spam protection and moderation safeguards. Event information will not appear publicly until a reviewer independently checks the source, date and public venue. Private gathering locations will not be requested or displayed.</p></div></div>
     </section>
   </main>
-  <footer><div class="wrap"><div class="footgrid"><div><div class="footbrand">No Kings Protest Map</div><p class="footnote">An independent directory for public event information. Always confirm details with the original organizer before travelling. Event information can change.</p></div><nav class="footlinks" aria-label="Footer navigation"><a href="#verification">Editorial & verification policy</a><a href="#resources">Resources</a><a href="mailto:contact@nokingsprotestmap.com">Contact</a><a href="#top">Back to top</a></nav></div><div class="copyright">© <span id="year">2026</span> No Kings Protest Map. Independent project; not affiliated with or endorsed by the No Kings organization.</div></div></footer>
+  <footer><div class="wrap"><div class="footgrid"><div><div class="footbrand">No Kings Protest Map</div><p class="footnote">An independent directory for public event information. Always confirm details with the original organizer before travelling. Event information can change.</p></div><nav class="footlinks" aria-label="Footer navigation"><a href="#verification">Editorial & verification policy</a><a href="#resources">Resources</a><a href="#submit">Suggest a correction</a><a href="#top">Back to top</a></nav></div><div class="copyright">© <span id="year">2026</span> No Kings Protest Map. Independent project; not affiliated with or endorsed by the No Kings organization.</div></div></footer>
   <script>
     const states=[["Alabama","AL"],["Alaska","AK"],["Arizona","AZ"],["Arkansas","AR"],["California","CA"],["Colorado","CO"],["Connecticut","CT"],["Delaware","DE"],["Florida","FL"],["Georgia","GA"],["Hawaii","HI"],["Idaho","ID"],["Illinois","IL"],["Indiana","IN"],["Iowa","IA"],["Kansas","KS"],["Kentucky","KY"],["Louisiana","LA"],["Maine","ME"],["Maryland","MD"],["Massachusetts","MA"],["Michigan","MI"],["Minnesota","MN"],["Mississippi","MS"],["Missouri","MO"],["Montana","MT"],["Nebraska","NE"],["Nevada","NV"],["New Hampshire","NH"],["New Jersey","NJ"],["New Mexico","NM"],["New York","NY"],["North Carolina","NC"],["North Dakota","ND"],["Ohio","OH"],["Oklahoma","OK"],["Oregon","OR"],["Pennsylvania","PA"],["Rhode Island","RI"],["South Carolina","SC"],["South Dakota","SD"],["Tennessee","TN"],["Texas","TX"],["Utah","UT"],["Vermont","VT"],["Virginia","VA"],["Washington","WA"],["West Virginia","WV"],["Wisconsin","WI"],["Wyoming","WY"]];
     const grid=document.getElementById("state-grid");
-    states.forEach(([name,code])=>{const b=document.createElement("button");b.type="button";b.className="state";b.textContent=code;b.title=name;b.setAttribute("aria-label",name);b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>{grid.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed","false"));b.setAttribute("aria-pressed","true");document.getElementById("selected-state").textContent=name;document.getElementById("state-copy").textContent="The "+name+" directory is being prepared. No event will be shown here until a public source and event details have been reviewed.";document.getElementById("state-status").textContent="No verified listings";document.getElementById("state-detail").textContent="No confirmed upcoming event is currently published for this state.";});grid.appendChild(b);});
-    document.getElementById("event-search").addEventListener("submit",e=>{e.preventDefault();const q=document.getElementById("place-search").value.trim();const msg=q?"No verified event listings are available for “"+q+"” yet.":"Enter a city, state or ZIP code to search.";let n=document.getElementById("search-feedback");if(!n){n=document.createElement("p");n.id="search-feedback";n.setAttribute("role","status");n.style.cssText="color:#dce5f2;font-size:13px;margin:12px 0 0";document.querySelector(".hero-inner").appendChild(n);}n.textContent=msg;});
+    const results=document.getElementById("event-results");
+    const stateName=code=>(states.find(s=>s[1]===code)||["",code])[0];
+    function addText(parent,tag,value,className){const el=document.createElement(tag);el.textContent=value||"";if(className)el.className=className;parent.appendChild(el);return el;}
+    function showEmpty(text){results.replaceChildren();const box=document.createElement("div");box.className="card eventempty";addText(box,"div","⌕","emptyicon");addText(box,"h3",text);addText(box,"p","No event is displayed unless it has a traceable public source and a verified status.");addText(box,"span","No unverified dates displayed","pill");results.appendChild(box);}
+    async function loadEvents(filters={}){
+      results.replaceChildren();addText(results,"p","Checking verified listings…","muted");
+      const params=new URLSearchParams();if(filters.state)params.set("state",filters.state);if(filters.city)params.set("city",filters.city);
+      try{
+        const response=await fetch("/api/events?"+params.toString(),{headers:{"accept":"application/json"}});
+        const data=await response.json();if(!response.ok)throw new Error(data.error||"Event service is not ready.");
+        if(!data.events.length){showEmpty("No verified upcoming events listed"+(filters.state?" in "+stateName(filters.state):filters.city?" for "+filters.city:"")+" yet.");return;}
+        results.replaceChildren();
+        data.events.forEach(ev=>{
+          const card=document.createElement("article");card.className="card eventcard";
+          const head=document.createElement("div");head.className="eventcard-head";
+          addText(head,"span",ev.status==="updated"?"Updated":"Verified","pill");
+          addText(head,"time",new Date(ev.starts_at).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:ev.timezone||undefined}),"event-date");
+          card.appendChild(head);addText(card,"h3",ev.title);
+          addText(card,"p",ev.city+", "+stateName(ev.state_code),"event-location");
+          if(ev.venue_name)addText(card,"p",ev.venue_name,"muted");
+          if(ev.summary)addText(card,"p",ev.summary);
+          const source=addText(card,"a","View original public source","source-link");source.href=ev.source_url;source.target="_blank";source.rel="noopener noreferrer";
+          const stamp=ev.last_checked_at||ev.updated_at;
+          if(stamp)addText(card,"p","Last checked: "+new Date(stamp).toLocaleDateString("en-US",{dateStyle:"medium"}),"muted");
+          results.appendChild(card);
+        });
+      }catch(error){showEmpty("Event directory temporarily unavailable");addText(results,"p","The event service has not been configured or is temporarily unavailable. Please try again later.","muted");}
+    }
+    states.forEach(([name,code])=>{
+      const b=document.createElement("button");b.type="button";b.className="state";b.textContent=code;b.title=name;b.setAttribute("aria-label",name);b.setAttribute("aria-pressed","false");
+      b.addEventListener("click",()=>{
+        grid.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed","false"));b.setAttribute("aria-pressed","true");
+        document.getElementById("selected-state").textContent=name;
+        document.getElementById("state-copy").textContent="Showing upcoming verified public listings for "+name+".";
+        document.getElementById("state-status").textContent="Verified directory";
+        document.getElementById("state-detail").textContent="Only records checked and approved by an editor can appear.";
+        loadEvents({state:code});document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});
+      });grid.appendChild(b);
+    });
+    document.getElementById("event-search").addEventListener("submit",e=>{
+      e.preventDefault();const q=document.getElementById("place-search").value.trim();if(!q){showEmpty("Enter a city or two-letter state code to search.");return;}
+      const match=states.find(s=>s[1].toLowerCase()===q.toLowerCase());
+      if(match){const button=[...grid.querySelectorAll("button")].find(b=>b.textContent===match[1]);if(button)button.click();return;}
+      loadEvents({city:q});document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});
+    });
+    loadEvents();
     document.getElementById("year").textContent=new Date().getFullYear();
   </script>
 </body>
