@@ -42,6 +42,9 @@
 <div class="field"><label for="ends">End date and time (optional)</label><input id="ends" name="ends_at" placeholder="2027-01-15T12:00:00-08:00"></div>
 <div class="field"><label for="venue">Public venue name (optional)</label><input id="venue" name="venue_name" maxlength="160"></div>
 <div class="field"><label for="address">Public address (optional)</label><input id="address" name="public_address" maxlength="240"></div>
+<div class="field"><label for="latitude">Map latitude (optional)</label><input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" placeholder="33.6292"></div>
+<div class="field"><label for="longitude">Map longitude (optional)</label><input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" placeholder="-112.3679"></div>
+<div class="field"><label for="precision">Map location accuracy</label><select id="precision" name="location_precision"><option value="unspecified">Not mapped</option><option value="city">Approximate city</option><option value="venue">Public venue</option><option value="exact">Exact public location</option></select></div>
 <div class="field"><label for="timezone">IANA timezone (optional)</label><input id="timezone" name="timezone" placeholder="America/Los_Angeles" maxlength="80"></div>
 <div class="field"><label for="organizer">Organizer (optional)</label><input id="organizer" name="organizer_name" maxlength="160"></div>
 <div class="field full"><label for="summary">Factual summary</label><textarea id="summary" name="summary" minlength="20" maxlength="2000" required></textarea></div>
