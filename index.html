@@ -209,7 +209,7 @@
         const boundaryFile=files.find(file=>{
           const label=[file.name,file.path,file.url,file.download_url,file.downloadUrl,file.href]
             .filter(Boolean).join(" ").toLowerCase();
-          return /states?[-_/ ]?20m/.test(label)&&/\\.geojson(?:\\?|$)/.test(label);
+          return /states?[-_/ ]?20m/.test(label)&&/\.geojson(?:\?|$)/.test(label);
         });
         if(!boundaryFile)throw new Error("The 1:20m state boundary file was not listed by the dataset.");
         const fileLocation=boundaryFile.url||boundaryFile.download_url||boundaryFile.downloadUrl||boundaryFile.href||boundaryFile.path;
