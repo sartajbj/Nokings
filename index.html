@@ -113,7 +113,8 @@
       try{
         const response=await fetch("/api/events?"+params.toString(),{headers:{"accept":"application/json"}});
         const data=await response.json();if(!response.ok)throw new Error(data.error||"Event service is not ready.");
-        const count=document.getElementById("verified-count");if(count)count.textContent=String(data.events.length);\n        if(!data.events.length){showEmpty("No verified upcoming events listed"+(filters.state?" in "+stateName(filters.state):filters.city?" for "+filters.city:"")+" yet.");return;}
+        const count=document.getElementById("verified-count");if(count)count.textContent=String(data.events.length);
+        if(!data.events.length){showEmpty("No verified upcoming events listed"+(filters.state?" in "+stateName(filters.state):filters.city?" for "+filters.city:"")+" yet.");return;}
         results.replaceChildren();
         data.events.forEach(ev=>{
           const card=document.createElement("article");card.className="card eventcard";
@@ -135,11 +136,11 @@
       const state=states.find(s=>s[1]===code);if(!state)return;
       mapSvg.querySelectorAll(".state-shape").forEach(path=>path.setAttribute("aria-pressed",String(path.dataset.code===code)));
       stateSelect.value=code;
-      document.getElementById("selected-state").textContent=state[0];
-      document.getElementById("state-copy").textContent="Showing upcoming verified public listings for "+state[0]+".";
-      document.getElementById("state-status").textContent="Verified directory";
-      document.getElementById("state-detail").textContent="Only records checked and approved by an editor can appear.";
-      const stateLink=document.getElementById("state-page-link");stateLink.href="/state/"+code+"/";stateLink.textContent="Open "+state[0]+" event page →";
+      const selectedState=document.getElementById("selected-state");if(selectedState)selectedState.textContent=state[0];
+      const stateCopy=document.getElementById("state-copy");if(stateCopy)stateCopy.textContent="Showing upcoming verified public listings for "+state[0]+".";
+      const stateStatus=document.getElementById("state-status");if(stateStatus)stateStatus.textContent="Verified directory";
+      const stateDetail=document.getElementById("state-detail");if(stateDetail)stateDetail.textContent="Only records checked and approved by an editor can appear.";
+      const stateLink=document.getElementById("state-page-link");if(stateLink){stateLink.href="/state/"+code+"/";stateLink.textContent="Open "+state[0]+" event page →";}
       loadEvents({state:code,...(cityFilter?{city:cityFilter}:{})});document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});
     }
     states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});
