@@ -40,7 +40,14 @@ export async function onRequestGet({ request, env }) {
   values.push(limit);
 
   try {
-    const result = await env.DB.prepare(query).bind(...values).all();
+    let result;
+    try {
+      result = await env.DB.prepare(query).bind(...values).all();
+    } catch (schemaError) {
+      // Keep event search available while the coordinate migration is being applied.
+      const legacyQuery = query.replace(", latitude, longitude, location_precision", "");
+      result = await env.DB.prepare(legacyQuery).bind(...values).all();
+    }
     return json({
       events: result.results || [],
       count: (result.results || []).length,
