@@ -132,3 +132,23 @@ export async function onRequestPatch({ request, env }) {
     return reply({ error: "Could not update event status." }, 500);
   }
 }
+
+
+export async function onRequestGet({ request, env }) {
+  if (!authorized(request, env)) return reply({ error: "Unauthorized." }, 401);
+  if (!env.DB) return reply({ error: "Database is not configured." }, 503);
+  const url = new URL(request.url);
+  const status = url.searchParams.get("status") || "pending";
+  if (!["pending","verified","updated","cancelled","completed","rejected"].includes(status)) {
+    return reply({ error: "Invalid status filter." }, 400);
+  }
+  try {
+    const rows = await env.DB.prepare(`SELECT id,slug,title,summary,city,state_code,venue_name,
+      public_address,starts_at,ends_at,timezone,organizer_name,source_url,source_label,
+      status,created_at,updated_at
+      FROM events WHERE status = ? ORDER BY starts_at ASC LIMIT 100`).bind(status).all();
+    return reply({ events: rows.results || [], count: (rows.results || []).length });
+  } catch {
+    return reply({ error: "Could not load the review queue." }, 500);
+  }
+}
