@@ -6,13 +6,14 @@ export async function onRequestGet({params,env}) {
   if(!slug||slug.length>120||!/^[a-z0-9-]+$/i.test(slug))return new Response("Event not found",{status:404});
   if(!env.DB)return new Response("Event directory is not configured.",{status:503});
   try{
-    const ev=await env.DB.prepare(`SELECT slug,title,summary,city,state_code,venue_name,public_address,starts_at,ends_at,timezone,organizer_name,source_url,source_label,status,verified_at,last_checked_at,updated_at
+    const ev=await env.DB.prepare(`SELECT slug,title,summary,city,state_code,venue_name,public_address,starts_at,ends_at,timezone,organizer_name,source_url,source_label,status,verified_at,last_checked_at,updated_at,location_precision
       FROM events WHERE slug=? AND status IN ('verified','updated','cancelled','completed')`).bind(slug).first();
     if(!ev)return new Response("Event not found",{status:404,headers:{"content-type":"text/plain; charset=utf-8","x-robots-tag":"noindex"}});
     const state=STATES[ev.state_code]||ev.state_code;
     const dateValue=new Date(ev.starts_at);
     const dateText=Number.isNaN(dateValue.getTime())?ev.starts_at:new Intl.DateTimeFormat("en-US",{dateStyle:"full",timeStyle:"short",timeZone:ev.timezone||"UTC"}).format(dateValue);
     const address=ev.public_address?`<p><strong>Public address:</strong> ${esc(ev.public_address)}</p>`:"";
+    const locationNote=ev.location_precision==="city"?'<div class="notice"><strong>Approximate map location:</strong> The marker identifies the city only, not the event meeting point. The organizer shares exact meeting and parking details after RSVP.</div>':"";
     const venue=ev.venue_name?`<p><strong>Venue:</strong> ${esc(ev.venue_name)}</p>`:"";
     const organizer=ev.organizer_name?`<p><strong>Organizer:</strong> ${esc(ev.organizer_name)}</p>`:"";
     const end=ev.ends_at?`<p><strong>End:</strong> ${esc(ev.ends_at)}</p>`:"";
