@@ -21,6 +21,7 @@ test("public event API returns only rows from its verified future-event query",a
   assert.equal(response.status,200);
   assert.match(sql,/status IN \('verified','updated'\)/);
   assert.match(sql,/julianday\(starts_at\) >= julianday\('now'\)/);
+  assert.match(sql,/latitude, longitude, location_precision/);
   assert.equal(body.events.length,1);
 });
 
