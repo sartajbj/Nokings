@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { onRequestGet as publicEventsGet } from "../functions/api/events.js";
+import { onRequestPatch as adminEventsPatch } from "../functions/api/admin/events.js";
+import { onRequestPost as publicSubmissionPost } from "../functions/api/submissions.js";
+
+const token="test-admin-token-that-is-at-least-32-characters-long";
+const jsonRequest=(url,body,headers={})=>new Request(url,{method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify(body)});
+const auth={"authorization":`Bearer ${token}`};
+
+test("public event API rejects malformed state filters",async()=>{
+  const response=await publicEventsGet({request:new Request("https://example.test/api/events?state=California"),env:{DB:{}}});
+  assert.equal(response.status,400);
+});
+
+test("public event API returns only rows from its verified future-event query",async()=>{
+  let sql="";
+  const DB={prepare(query){sql=query;return{bind(){return{all:async()=>({results:[{id:"e1",status:"verified"}]})}}}}};
+  const response=await publicEventsGet({request:new Request("https://example.test/api/events?state=CA"),env:{DB}});
+  const body=await response.json();
+  assert.equal(response.status,200);
+  assert.match(sql,/status IN \('verified','updated'\)/);
+  assert.match(sql,/julianday\(starts_at\) >= julianday\('now'\)/);
+  assert.equal(body.events.length,1);
+});
+
+test("admin cannot publish an event whose start time has passed",async()=>{
+  const DB={prepare(query){return{bind(){return{first:async()=>({id:"e1",status:"pending",source_url:"https://organizer.example/event",starts_at:"2020-01-01T10:00:00Z"})}}}}};
+  const response=await adminEventsPatch({request:jsonRequest("https://example.test/api/admin/events",{id:"e1",status:"verified",confirmed_source:true},{...auth}),env:{DB,ADMIN_TOKEN:token}});
+  assert.equal(response.status,400);
+  assert.match((await response.json()).error,/past start time/);
+});
+
+test("admin publication requires explicit source confirmation",async()=>{
+  const response=await adminEventsPatch({request:jsonRequest("https://example.test/api/admin/events",{id:"e1",status:"verified"},{...auth}),env:{DB:{},ADMIN_TOKEN:token}});
+  assert.equal(response.status,400);
+  assert.match((await response.json()).error,/Confirm/);
+});
+
+test("public submission rejects malformed ISO dates before Turnstile",async()=>{
+  const response=await publicSubmissionPost({request:jsonRequest("https://example.test/api/submissions",{title:"Community public event",city:"Example City",state_code:"CA",starts_at:"not-a-date",source_url:"https://organizer.example/event"}),env:{DB:{},TURNSTILE_SECRET:"test"}});
+  assert.equal(response.status,400);
+  assert.match((await response.json()).error,/future event date/);
+});
+
+test("public submission rejects malformed email addresses",async()=>{
+  const response=await publicSubmissionPost({request:jsonRequest("https://example.test/api/submissions",{title:"Community public event",city:"Example City",state_code:"CA",starts_at:"2099-01-15T10:00:00Z",source_url:"https://organizer.example/event",submitter_email:"bad@"}),env:{DB:{},TURNSTILE_SECRET:"test"}});
+  assert.equal(response.status,400);
+  assert.match((await response.json()).error,/valid email address/);
+});
