@@ -20,7 +20,7 @@
 <div class="authrow"><div class="field"><label for="token">Admin token</label><input id="token" type="password" autocomplete="off" spellcheck="false"></div><button id="connect">Connect</button></div>
 <div id="loginMessage" class="status" role="status">Not connected.</div>
 </section>
-<div id="workspace" class="hidden">
+<div id="workspace" class="hidden"><div id="workspaceMessage" class="status" role="status" aria-live="polite">Connected securely. Review queues before publishing.</div>
 <section class="panel">
 <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h2>Review queue</h2><button class="secondary" id="refresh">Refresh queues</button></div>
 <p class="muted">Only independently checked events should be marked verified. Verify the organizer/source page, date, time, city and public venue before publishing.</p>
@@ -69,6 +69,7 @@
   function addText(parent, tag, value, className) {
     const el=document.createElement(tag); el.textContent=value || ""; if(className)el.className=className; parent.append(el); return el;
   }
+  function notify(text,kind=""){ message($("workspaceMessage"),text,kind); }
   async function connect() {
     token=$("token").value.trim();
     if(token.length<32){message($("loginMessage"),"Enter the configured admin token (minimum 32 characters).","error");token="";return;}
@@ -99,9 +100,9 @@
         const actions=document.createElement("div");actions.className="actions";
         const verify=document.createElement("button");verify.textContent="Verify & publish";verify.disabled=true;
         check.addEventListener("change",()=>verify.disabled=!check.checked);
-        verify.addEventListener("click",async()=>{verify.disabled=true;try{await api("/api/admin/events",{method:"PATCH",body:JSON.stringify({id:ev.id,status:"verified",confirmed_source:true,note:note.value})});await refresh();}catch(e){alert(e.message);verify.disabled=false;}});
+        verify.addEventListener("click",async()=>{verify.disabled=true;try{await api("/api/admin/events",{method:"PATCH",body:JSON.stringify({id:ev.id,status:"verified",confirmed_source:true,note:note.value})});await refresh();}catch(e){notify(e.message,"error");verify.disabled=false;}});
         const reject=document.createElement("button");reject.className="danger";reject.textContent="Reject";
-        reject.addEventListener("click",async()=>{if(!confirmAction("Reject this event record?"))return;try{await api("/api/admin/events",{method:"PATCH",body:JSON.stringify({id:ev.id,status:"rejected",note:note.value})});await refresh();}catch(e){alert(e.message);}});
+        reject.addEventListener("click",async()=>{if(!confirmAction("Reject this event record?"))return;try{await api("/api/admin/events",{method:"PATCH",body:JSON.stringify({id:ev.id,status:"rejected",note:note.value})});await refresh();}catch(e){notify(e.message,"error");}});
         actions.append(verify,reject);box.append(actions);$("eventQueue").append(box);
       });
       if(!submissions.submissions.length)addText($("submissionQueue"),"p","No pending public submissions.","muted");
@@ -113,12 +114,12 @@
         if(item.notes)addText(box,"p",item.notes,"muted");
         const actions=document.createElement("div");actions.className="actions";
         const accept=document.createElement("button");accept.textContent="Accept into pending review";
-        accept.addEventListener("click",async()=>{try{await api("/api/admin/submissions",{method:"PATCH",body:JSON.stringify({id:item.id,action:"accept"})});await refresh();}catch(e){alert(e.message);}});
+        accept.addEventListener("click",async()=>{try{await api("/api/admin/submissions",{method:"PATCH",body:JSON.stringify({id:item.id,action:"accept"})});await refresh();}catch(e){notify(e.message,"error");}});
         const reject=document.createElement("button");reject.className="danger";reject.textContent="Reject";
-        reject.addEventListener("click",async()=>{if(!confirmAction("Reject this submission?"))return;try{await api("/api/admin/submissions",{method:"PATCH",body:JSON.stringify({id:item.id,action:"reject"})});await refresh();}catch(e){alert(e.message);}});
+        reject.addEventListener("click",async()=>{if(!confirmAction("Reject this submission?"))return;try{await api("/api/admin/submissions",{method:"PATCH",body:JSON.stringify({id:item.id,action:"reject"})});await refresh();}catch(e){notify(e.message,"error");}});
         actions.append(accept,reject);box.append(actions);$("submissionQueue").append(box);
       });
-    } catch(e) { message($("loginMessage"),e.message,"error"); }
+    } catch(e) { notify(e.message,"error"); }
   }
   function confirmAction(text){return window.confirm(text);}
   $("connect").addEventListener("click",connect);
@@ -129,7 +130,7 @@
     e.preventDefault();const form=e.currentTarget;const data=Object.fromEntries(new FormData(form).entries());
     data.state_code=data.state_code.toUpperCase();
     Object.keys(data).forEach(k=>{if(!data[k])delete data[k];});
-    try{const result=await api("/api/admin/events",{method:"POST",body:JSON.stringify(data)});message($("formMessage"),"Saved as pending. Record ID: "+result.id,"good");form.reset();await refresh();}
+    try{const result=await api("/api/admin/events",{method:"POST",body:JSON.stringify(data)});message($("formMessage"),"Saved as pending. Record ID: "+result.id,"good");notify("Event saved to the private review queue.","good");form.reset();await refresh();}
     catch(err){message($("formMessage"),err.message,"error");}
   });
 })();
