@@ -22,7 +22,7 @@ export async function onRequestGet({ request, env }) {
 
   let query = `SELECT id, slug, title, summary, city, state_code, venue_name,
     public_address, starts_at, ends_at, timezone, organizer_name,
-    source_url, source_label, status, verified_at, last_checked_at,
+    source_url, source_label, status, verified_at, last_checked_at, latitude, longitude, location_precision,
     published_at, updated_at
     FROM events
     WHERE status IN ('verified','updated') AND julianday(starts_at) >= julianday('now')`;
