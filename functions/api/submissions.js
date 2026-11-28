@@ -54,9 +54,9 @@ export async function onRequestPost({ request, env }) {
   if (title.length < 5 || title.length > 160) return json({ error: "Event title must be 5–160 characters." }, 400);
   if (city.length < 2 || city.length > 100) return json({ error: "Enter a valid city." }, 400);
   if (!/^[A-Z]{2}$/.test(state)) return json({ error: "Choose a valid state." }, 400);
-  if (!/^\\d{4}-\\d{2}-\\d{2}T/.test(starts) || Number.isNaN(Date.parse(starts)) || Date.parse(starts) <= Date.now()) return json({ error: "Enter a future event date and time." }, 400);
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(starts) || Number.isNaN(Date.parse(starts)) || Date.parse(starts) <= Date.now()) return json({ error: "Enter a future event date and time." }, 400);
   if (!validSource(source)) return json({ error: "A public HTTPS source URL is required." }, 400);
-  if (email && (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) return json({ error: "Enter a valid email address or leave it blank." }, 400);
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return json({ error: "Enter a valid email address or leave it blank." }, 400);
   if (notes.length > 1500) return json({ error: "Notes must be under 1,500 characters." }, 400);
 
   const ok = await verifyTurnstile(String(body.turnstile_token || ""), env.TURNSTILE_SECRET, request.headers.get("CF-Connecting-IP"));
