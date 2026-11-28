@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#101d35">
+<title>Private Admin | No Kings Protest Map</title>
+<style>
+:root{color-scheme:light;--navy:#101d35;--red:#b83240;--ink:#182338;--muted:#657187;--line:#e2e7ee;--bg:#f4f6fa;--green:#176b50}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}header{background:var(--navy);color:#fff;padding:22px max(20px,calc((100% - 1120px)/2))}header strong{font-size:19px}header p{margin:4px 0 0;color:#d6dfed;font-size:13px}.wrap{max-width:1120px;margin:26px auto;padding:0 18px}.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin:0 0 18px;box-shadow:0 6px 24px #101d3508}.panel h2{margin:0 0 14px;font-size:19px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}label{font-weight:650;font-size:13px}input,textarea,select{width:100%;border:1px solid #cbd3df;border-radius:8px;padding:11px;font:inherit;background:#fff;color:var(--ink)}textarea{min-height:85px;resize:vertical}button{border:0;border-radius:8px;padding:10px 14px;background:var(--navy);color:#fff;font:650 14px system-ui;cursor:pointer}button.secondary{background:#edf1f6;color:var(--navy)}button.danger{background:#fff0f0;color:#9d2632}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.muted{color:var(--muted);font-size:13px}.status{padding:10px 12px;border-radius:8px;background:#f0f3f8;margin:12px 0;font-size:14px}.status.error{background:#fff0f0;color:#9d2632}.status.good{background:#eaf6f0;color:#176b50}.item{border-top:1px solid var(--line);padding:15px 0}.item:first-child{border-top:0}.item h3{margin:0 0 4px;font-size:16px}.item p{margin:4px 0;overflow-wrap:anywhere}.tag{display:inline-block;border-radius:30px;background:#fff3df;color:#81520a;padding:2px 9px;font-size:11px;font-weight:750;text-transform:uppercase}.source{color:#174e91;text-decoration:underline;overflow-wrap:anywhere}.hidden{display:none!important}.authrow{display:flex;gap:10px;align-items:end}.authrow .field{flex:1}@media(max-width:640px){.grid{grid-template-columns:1fr}.field.full{grid-column:auto}.authrow{display:block}.authrow button{margin-top:10px;width:100%}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<header><strong>No Kings Protest Map · Admin</strong><p>Private moderation workspace. Event publication requires source verification.</p></header>
+<main class="wrap">
+<section class="panel" id="loginPanel">
+<h2>Admin access</h2>
+<p class="muted">Enter the ADMIN_TOKEN configured as a Cloudflare Pages secret. The token stays in this page's memory and is not saved to local storage.</p>
+<div class="authrow"><div class="field"><label for="token">Admin token</label><input id="token" type="password" autocomplete="off" spellcheck="false"></div><button id="connect">Connect</button></div>
+<div id="loginMessage" class="status" role="status">Not connected.</div>
+</section>
+<div id="workspace" class="hidden">
+<section class="panel">
+<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h2>Review queue</h2><button class="secondary" id="refresh">Refresh queues</button></div>
+<p class="muted">Only independently checked events should be marked verified. Verify the organizer/source page, date, time, city and public venue before publishing.</p>
+<div id="eventQueue" aria-live="polite"></div>
+</section>
+<section class="panel">
+<h2>Public submissions</h2>
+<p class="muted">Accepting a submission creates a pending event record. It does not publish it; the event must pass the separate verification step above.</p>
+<div id="submissionQueue" aria-live="polite"></div>
+</section>
+<section class="panel">
+<h2>Add an event for review</h2>
+<p class="muted">New records are private and pending by default. Use a public source URL and only publicly announced venue information.</p>
+<form id="eventForm" class="grid">
+<div class="field full"><label for="title">Event title</label><input id="title" name="title" maxlength="160" required></div>
+<div class="field"><label for="city">City</label><input id="city" name="city" maxlength="100" required></div>
+<div class="field"><label for="state">State code</label><input id="state" name="state_code" maxlength="2" pattern="[A-Za-z]{2}" placeholder="CA" required></div>
+<div class="field"><label for="starts">Start date and time (ISO 8601)</label><input id="starts" name="starts_at" placeholder="2027-01-15T10:00:00-08:00" required></div>
+<div class="field"><label for="ends">End date and time (optional)</label><input id="ends" name="ends_at" placeholder="2027-01-15T12:00:00-08:00"></div>
+<div class="field"><label for="venue">Public venue name (optional)</label><input id="venue" name="venue_name" maxlength="160"></div>
+<div class="field"><label for="address">Public address (optional)</label><input id="address" name="public_address" maxlength="240"></div>
+<div class="field"><label for="timezone">IANA timezone (optional)</label><input id="timezone" name="timezone" placeholder="America/Los_Angeles" maxlength="80"></div>
+<div class="field"><label for="organizer">Organizer (optional)</label><input id="organizer" name="organizer_name" maxlength="160"></div>
+<div class="field full"><label for="summary">Factual summary</label><textarea id="summary" name="summary" minlength="20" maxlength="2000" required></textarea></div>
+<div class="field"><label for="source">Public HTTPS source URL</label><input id="source" name="source_url" type="url" placeholder="https://" required></div>
+<div class="field"><label for="sourceLabel">Source label (optional)</label><input id="sourceLabel" name="source_label" maxlength="160"></div>
+<div class="field full"><button type="submit">Save as pending</button></div>
+</form>
+<div id="formMessage" class="status" role="status">No event submitted.</div>
+</section>
+<div class="actions"><button class="secondary" id="disconnect">Disconnect</button><a href="/" style="align-self:center;color:#174e91">View public website</a></div>
+</div>
+</main>
+<script>
+(() => {
+  let token = "";
+  const $ = (id) => document.getElementById(id);
+  const headers = () => ({ "content-type":"application/json", "authorization":"Bearer " + token });
+  function message(el, text, kind="") { el.textContent=text; el.className="status" + (kind ? " " + kind : ""); }
+  async function api(path, options={}) {
+    const response = await fetch(path, { ...options, headers:{...headers(),...(options.headers||{})} });
+    const data = await response.json().catch(()=>({error:"Unexpected server response."}));
+    if (!response.ok) throw new Error(data.error || "Request failed.");
+    return data;
+  }
+  function addText(parent, tag, value, className) {
+    const el=document.createElement(tag); el.textContent=value || ""; if(className)el.className=className; parent.append(el); return el;
+  }
+  async function connect() {
+    token=$("token").value.trim();
+    if(token.length<32){message($("loginMessage"),"Enter the configured admin token (minimum 32 characters).","error");token="";return;}
+    try {
+      await api("/api/admin/events?status=pending");
+      $("workspace").classList.remove("hidden"); $("loginPanel").classList.add("hidden");
+      await refresh();
+    } catch(e) { token=""; message($("loginMessage"),e.message,"error"); }
+  }
+  async function refresh() {
+    $("eventQueue").replaceChildren(); $("submissionQueue").replaceChildren();
+    try {
+      const [events, submissions]=await Promise.all([
+        api("/api/admin/events?status=pending"),
+        api("/api/admin/submissions?status=pending")
+      ]);
+      if(!events.events.length)addText($("eventQueue"),"p","No pending event records.","muted");
+      events.events.forEach(ev=>{
+        const box=document.createElement("article");box.className="item";
+        addText(box,"span","PENDING","tag");addText(box,"h3",ev.title);
+        addText(box,"p",ev.city+", "+ev.state_code+" · "+ev.starts_at);
+        addText(box,"p",ev.summary,"muted");
+        const link=addText(box,"a",ev.source_url,"source");link.href=ev.source_url;link.target="_blank";link.rel="noopener noreferrer";
+        const note=document.createElement("input");note.placeholder="Verification note (what you checked)";note.maxLength=1000;note.setAttribute("aria-label","Verification note");box.append(note);
+        const confirm=document.createElement("label");confirm.style.display="block";confirm.style.margin="10px 0";
+        const check=document.createElement("input");check.type="checkbox";check.style.width="auto";check.style.marginRight="8px";
+        confirm.append(check,document.createTextNode("I checked the source and confirmed the date, time, city and public venue."));box.append(confirm);
+        const actions=document.createElement("div");actions.className="actions";
+        const verify=document.createElement("button");verify.textContent="Verify & publish";verify.disabled=true;
+        check.addEventListener("change",()=>verify.disabled=!check.checked);
+        verify.addEventListener("click",async()=>{verify.disabled=true;try{await api("/api/admin/events",{method:"PATCH",body:JSON.stringify({id:ev.id,status:"verified",confirmed_source:true,note:note.value})});await refresh();}catch(e){alert(e.message);verify.disabled=false;}});
+        const reject=document.createElement("button");reject.className="danger";reject.textContent="Reject";
+        reject.addEventListener("click",async()=>{if(!confirmAction("Reject this event record?"))return;try{await api("/api/admin/events",{method:"PATCH",body:JSON.stringify({id:ev.id,status:"rejected",note:note.value})});await refresh();}catch(e){alert(e.message);}});
+        actions.append(verify,reject);box.append(actions);$("eventQueue").append(box);
+      });
+      if(!submissions.submissions.length)addText($("submissionQueue"),"p","No pending public submissions.","muted");
+      submissions.submissions.forEach(item=>{
+        const box=document.createElement("article");box.className="item";
+        addText(box,"span","SUBMITTED","tag");addText(box,"h3",item.title);
+        addText(box,"p",item.city+", "+item.state_code+" · "+item.starts_at);
+        const link=addText(box,"a",item.source_url,"source");link.href=item.source_url;link.target="_blank";link.rel="noopener noreferrer";
+        if(item.notes)addText(box,"p",item.notes,"muted");
+        const actions=document.createElement("div");actions.className="actions";
+        const accept=document.createElement("button");accept.textContent="Accept into pending review";
+        accept.addEventListener("click",async()=>{try{await api("/api/admin/submissions",{method:"PATCH",body:JSON.stringify({id:item.id,action:"accept"})});await refresh();}catch(e){alert(e.message);}});
+        const reject=document.createElement("button");reject.className="danger";reject.textContent="Reject";
+        reject.addEventListener("click",async()=>{if(!confirmAction("Reject this submission?"))return;try{await api("/api/admin/submissions",{method:"PATCH",body:JSON.stringify({id:item.id,action:"reject"})});await refresh();}catch(e){alert(e.message);}});
+        actions.append(accept,reject);box.append(actions);$("submissionQueue").append(box);
+      });
+    } catch(e) { message($("loginMessage"),e.message,"error"); }
+  }
+  function confirmAction(text){return window.confirm(text);}
+  $("connect").addEventListener("click",connect);
+  $("token").addEventListener("keydown",e=>{if(e.key==="Enter")connect();});
+  $("refresh").addEventListener("click",refresh);
+  $("disconnect").addEventListener("click",()=>{token="";$("token").value="";$("workspace").classList.add("hidden");$("loginPanel").classList.remove("hidden");message($("loginMessage"),"Disconnected.");});
+  $("eventForm").addEventListener("submit",async e=>{
+    e.preventDefault();const form=e.currentTarget;const data=Object.fromEntries(new FormData(form).entries());
+    data.state_code=data.state_code.toUpperCase();
+    Object.keys(data).forEach(k=>{if(!data[k])delete data[k];});
+    try{const result=await api("/api/admin/events",{method:"POST",body:JSON.stringify(data)});message($("formMessage"),"Saved as pending. Record ID: "+result.id,"good");form.reset();await refresh();}
+    catch(err){message($("formMessage"),err.message,"error");}
+  });
+})();
+</script>
+</body>
+</html>
