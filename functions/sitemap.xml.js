@@ -15,8 +15,13 @@ export async function onRequestGet({env}) {
       // Keep core pages available in the sitemap if D1 is temporarily unavailable.
     }
   }
+  const safeLastmod=value=>{
+    if(!value)return "";
+    const date=new Date(value);
+    return Number.isNaN(date.getTime())?"":'<lastmod>'+date.toISOString().slice(0,10)+'</lastmod>';
+  };
   const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
-    [...entries].map(([path,lastmod])=>'<url><loc>'+xmlEscape(base+path)+'</loc>'+(lastmod?'<lastmod>'+xmlEscape(new Date(lastmod).toISOString().slice(0,10))+'</lastmod>':'')+'</url>').join("")+
+    [...entries].map(([path,lastmod])=>'<url><loc>'+xmlEscape(base+path)+'</loc>'+safeLastmod(lastmod)+'</url>').join("")+
     '</urlset>';
   return new Response(xml,{headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=300","x-content-type-options":"nosniff"}});
 }
