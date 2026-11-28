@@ -57,7 +57,7 @@
     <section class="section" id="usa-map">
       <div class="sectionhead"><div><span class="kicker">Explore by location</span><h2>Explore events by state</h2><p>Select a state to explore its public event listings when available.</p></div></div>
       <div class="explorer">
-        <div class="card mapcard"><div class="maptoolbar"><strong>United States · 50 states</strong><span>Tap a state to explore</span></div><div class="map-stage" id="map-stage"><p class="muted" id="map-status" role="status">Loading the official 2025 Census state boundaries…</p><svg id="usa-map-svg" viewBox="0 0 960 620" role="group" aria-label="Interactive map of the 50 United States" hidden></svg></div><div class="state-fallback"><label for="state-select">Or choose a state from the list</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>Source: U.S. Census Bureau, 2025 Cartographic Boundary Files. Made with Natural Earth.</span><span>Alaska and Hawaii shown as insets</span></div></div>
+        <div class="card mapcard"><div class="maptoolbar"><strong>United States · 50 states</strong><span>Tap a state to explore</span></div><div class="map-stage" id="map-stage"><p class="muted" id="map-status" role="status">Loading the official 2025 Census state boundaries…</p><svg id="usa-map-svg" viewBox="0 0 960 620" role="group" aria-label="Interactive map of the 50 United States" hidden></svg></div><div class="state-fallback"><label for="state-select">Or choose a state from the list</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>Source: U.S. Census Bureau, 2025 Cartographic Boundary Files. Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.</span><span>Alaska and Hawaii shown as insets</span></div></div>
         <aside class="card sidepanel" aria-live="polite"><span class="kicker">State explorer</span><h3 id="selected-state">Choose a state</h3><p id="state-copy">Select any state to view its directory status. We will not imply that an event exists when none has been verified.</p><div class="state-result"><b id="state-status">No verified listings</b><span id="state-detail">Event listings will appear here after source review.</span><a id="state-page-link" class="source-link" href="/state/CA/">Open state event page →</a></div></aside>
       </div>
     </section>
@@ -137,9 +137,20 @@
     async function loadUsMap(){
       try{
         await ensureD3();
-        const url="https://api.visualizedata.dev/v1/boundaries@2026-10-26.62c3b31bf5/us/states-20m.geojson";
+        // Resolve the current dataset version and exact file path from its metadata.
+        // This avoids a brittle, manually pinned URL that can expire or be mistyped.
+        const metadataResponse=await fetch("https://api.visualizedata.dev/v1/boundaries",{headers:{"accept":"application/json"}});
+        if(!metadataResponse.ok)throw new Error("Boundary dataset metadata unavailable");
+        const metadata=await metadataResponse.json();
+        const files=Array.isArray(metadata.downloads)?metadata.downloads:[];
+        const boundaryFile=files.find(file=>{
+          const label=String(file.name||file.path||file.url||"").toLowerCase();
+          return label.includes("states-20m")&&label.endsWith(".geojson");
+        });
+        if(!boundaryFile||!boundaryFile.url)throw new Error("The 1:20m state boundary file was not listed by the dataset.");
+        const url=new URL(boundaryFile.url,"https://api.visualizedata.dev").href;
         const response=await fetch(url,{headers:{"accept":"application/geo+json, application/json"}});
-        if(!response.ok)throw new Error("Boundary dataset unavailable");
+        if(!response.ok)throw new Error("Boundary geometry unavailable");
         const geo=await response.json();
         const features=(geo.features||[]).filter(feature=>{
           const p=feature.properties||{};const id=String(feature.id||p.id||"");
