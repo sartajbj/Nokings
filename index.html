@@ -30,7 +30,7 @@
     @media(max-width:420px){.wrap{width:min(100% - 28px,1160px)}.searchbox{flex-direction:column}.searchbox button{width:100%}.map-stage{min-height:190px}.mapcard,.sidepanel{padding:17px}.topbar .wrap{font-size:10px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
       .event-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.eventcard{padding:20px}.eventcard h3{margin:10px 0 3px;font-size:19px}.eventcard p{margin:6px 0}.eventcard-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.event-date{font-size:13px;color:var(--muted)}.event-location{font-weight:650}.source-link{display:inline-block;margin-top:10px;color:#174e91;font-weight:650;text-decoration:underline;text-underline-offset:3px}.muted{color:var(--muted);font-size:13px}@media(max-width:700px){.event-results{grid-template-columns:1fr}}
-    /* Refined selected UX: map-first desktop layout with compact, readable mobile flow */
+    /* Refined selected UX: map-first desktop layout with compact, readable mobile flow */ .map-stage{position:relative;touch-action:pan-y}.map-controls{position:absolute;z-index:2;top:12px;left:12px;display:grid;gap:6px}.map-controls button{width:38px;height:38px;border:1px solid #d7dee8;border-radius:9px;background:#fff;color:var(--navy);font-size:22px;font-weight:800;box-shadow:0 2px 8px rgba(16,29,53,.12);cursor:pointer}.map-controls button:focus-visible{outline:3px solid #c83d48;outline-offset:2px}.map-state-label{font-size:14px;font-weight:800;fill:#26364d;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;pointer-events:none}.map-stage svg{cursor:grab}.map-stage svg.is-dragging{cursor:grabbing}
     .topbar{font-size:12px}.nav{min-height:72px;height:auto;padding:10px 0}.brand{font-size:21px;line-height:1.05;gap:12px}.brand b{color:var(--red)}.brand small{font-size:9px;letter-spacing:.25px;text-transform:none;margin-top:5px}.brandmark{width:48px;height:48px;border-radius:50%;background:var(--navy);border:3px solid var(--red);font-size:23px}.links{gap:clamp(10px,1.5vw,22px)}.links a{white-space:nowrap;font-size:13px}.links a.active{background:var(--red);color:#fff;padding:10px 15px;border-radius:9px}.nav-cta{background:var(--red);padding:10px 13px}.menu-toggle{display:none;border:0;background:transparent;color:var(--navy);font-size:25px}
     .hero{background:linear-gradient(100deg,rgba(12,26,48,.97),rgba(18,42,72,.88)),radial-gradient(ellipse at 80% 20%,#456482 0,transparent 42%);min-height:275px}.hero-inner{padding:38px 0 34px;max-width:none;display:flex;align-items:center;justify-content:space-between;gap:25px}.hero-copy{max-width:760px}.hero h1{font-size:clamp(36px,4.5vw,56px);letter-spacing:-1.8px;margin:12px 0 10px}.hero h1 em{font-style:normal;color:#ffd84d}.hero p{font-size:16px;max-width:640px;margin-bottom:17px}.eyebrow{font-size:10px}.searchbox{max-width:730px;border-radius:12px;padding:6px;gap:5px}.searchbox>span{color:var(--red);font-size:25px;align-self:center;padding-left:10px}.searchbox input{padding:10px 8px;font-size:14px}.searchbox button{min-width:58px;font-size:23px;padding:5px 15px}.searchhint{margin-top:8px!important}.hero-side{width:150px;height:150px;flex:none;border:1px solid rgba(255,255,255,.25);border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.06)}.hero-seal{font-size:17px;line-height:1.15;font-weight:900;letter-spacing:2px;text-align:center;color:#fff}
     .trustgrid{grid-template-columns:repeat(3,1fr);padding:13px 0;gap:0}.trustitem{justify-content:center;border-right:1px solid var(--line);font-size:13px}.trustitem:last-child{border:0}.trustitem b,.trustitem small{display:block}.trustitem b{font-size:18px;color:var(--navy);line-height:1.15}.trustitem small{font-size:11px;color:var(--muted)}
@@ -64,7 +64,7 @@
     <section class="section" id="usa-map">
       <div class="sectionhead"><div><span class="kicker">Explore by location</span><h2>Find events across the United States</h2><p>Select a state on the map or browse the latest verified public listings.</p></div></div>
       <div class="explorer">
-        <div class="card mapcard"><div class="maptoolbar"><strong>Interactive U.S. map</strong><span>Choose a state to explore</span></div><div class="map-stage" id="map-stage"><p class="muted" id="map-status" role="status">Loading the official 2025 Census state boundaries…</p><svg id="usa-map-svg" viewBox="0 0 960 620" role="group" aria-label="Interactive map of the 50 United States" hidden></svg></div><div class="state-fallback"><label for="state-select">Or choose a state</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>U.S. Census Bureau, 2025 Cartographic Boundary Files; Natural Earth.</span><span>Alaska &amp; Hawaii included</span></div></div>
+        <div class="card mapcard"><div class="maptoolbar"><strong>Interactive U.S. map</strong><span>Choose a state to explore</span></div><div class="map-stage" id="map-stage"><p class="muted" id="map-status" role="status">Loading the official 2025 Census state boundaries…</p><div class="map-controls" aria-label="Map controls"><button type="button" id="map-zoom-in" aria-label="Zoom in">+</button><button type="button" id="map-zoom-out" aria-label="Zoom out">−</button><button type="button" id="map-reset" aria-label="Reset map view">↺</button></div><svg id="usa-map-svg" viewBox="0 0 960 620" role="group" aria-label="Interactive map of the 50 United States. Select a state to view its verified events." hidden></svg></div><div class="state-fallback"><label for="state-select">Or choose a state</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>U.S. Census Bureau, 2025 Cartographic Boundary Files; Natural Earth.</span><span>Alaska &amp; Hawaii included</span></div></div>
         <aside class="card sidepanel" id="find-events" aria-live="polite"><div class="panel-heading"><div><span class="kicker">Upcoming listings</span><h3>Upcoming No Kings protests</h3></div><a href="/archive/">Past events →</a></div><p>Public events with a traceable source and verified status.</p><div id="event-results" class="event-results"><div class="eventempty"><div class="emptyicon" aria-hidden="true">⌕</div><h3>Loading verified event directory…</h3><p>Only source-checked public listings are displayed.</p></div></div></aside>
       </div>
     </section>
@@ -153,6 +153,19 @@
       });
       if(!window.d3||!d3.geoAlbersUsa)throw new Error("Map projection library unavailable");
     }
+    let mapScale=1,mapX=0,mapY=0,mapWasDragged=false;
+    function applyMapTransform(layer){layer.setAttribute("transform","translate("+mapX+" "+mapY+") scale("+mapScale+")");}
+    function setupMapControls(layer){
+      const zoom=(factor)=>{const next=Math.max(1,Math.min(4,mapScale*factor));const ratio=next/mapScale;mapX=480-(480-mapX)*ratio;mapY=310-(310-mapY)*ratio;mapScale=next;if(mapScale===1){mapX=0;mapY=0;}applyMapTransform(layer);};
+      document.getElementById("map-zoom-in").addEventListener("click",()=>zoom(1.35));
+      document.getElementById("map-zoom-out").addEventListener("click",()=>zoom(1/1.35));
+      document.getElementById("map-reset").addEventListener("click",()=>{mapScale=1;mapX=0;mapY=0;applyMapTransform(layer);});
+      let start=null;
+      mapSvg.addEventListener("pointerdown",event=>{if(event.target.closest(".state-shape"))return;start={x:event.clientX,y:event.clientY,ox:mapX,oy:mapY,id:event.pointerId};mapWasDragged=false;mapSvg.setPointerCapture(event.pointerId);});
+      mapSvg.addEventListener("pointermove",event=>{if(!start||start.id!==event.pointerId)return;const dx=event.clientX-start.x,dy=event.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>5)mapWasDragged=true;const rect=mapSvg.getBoundingClientRect();mapX=start.ox+dx*960/rect.width;mapY=start.oy+dy*620/rect.height;if(mapWasDragged)applyMapTransform(layer);});
+      const end=event=>{if(start&&start.id===event.pointerId){start=null;setTimeout(()=>{mapWasDragged=false;},0);}};
+      mapSvg.addEventListener("pointerup",end);mapSvg.addEventListener("pointercancel",end);
+    }
     async function loadUsMap(){
       try{
         await ensureD3();
@@ -181,15 +194,22 @@
         const path=d3.geoPath(projection);
         mapSvg.replaceChildren();
         const ns="http://www.w3.org/2000/svg";
+        const layer=document.createElementNS(ns,"g");layer.setAttribute("id","map-geography");
         features.forEach(feature=>{
           const code=feature.__stateCode;const name=stateName(code);const el=document.createElementNS(ns,"path");
           el.setAttribute("d",path(feature));el.setAttribute("class","state-shape");el.setAttribute("tabindex","0");el.setAttribute("role","button");
           el.setAttribute("aria-label","Show verified events in "+name);el.setAttribute("aria-pressed","false");el.dataset.code=code;
           const title=document.createElementNS(ns,"title");title.textContent=name;el.appendChild(title);
-          el.addEventListener("click",()=>selectState(code));
+          el.addEventListener("click",()=>{if(!mapWasDragged)selectState(code);});
           el.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectState(code);}});
-          mapSvg.appendChild(el);
+          layer.appendChild(el);
+          const centroid=path.centroid(feature);
+          if(Number.isFinite(centroid[0])&&Number.isFinite(centroid[1])){
+            const label=document.createElementNS(ns,"text");label.setAttribute("x",centroid[0]);label.setAttribute("y",centroid[1]);label.setAttribute("text-anchor","middle");label.setAttribute("dominant-baseline","central");label.setAttribute("class","map-state-label");label.textContent=code;layer.appendChild(label);
+          }
         });
+        mapSvg.appendChild(layer);
+        setupMapControls(layer);
         mapSvg.hidden=false;mapStatus.hidden=true;
       }catch(error){
         mapStatus.textContent="The geographic map could not load right now. Use the accessible state selector below to browse verified listings.";
