@@ -56,7 +56,7 @@ test("sitemap safely escapes event slugs and ignores invalid last-modified dates
   const response=await sitemapGet({env:{DB}});
   const xml=await response.text();
   assert.equal(response.status,200);
-  assert.match(xml,/event-a&amp;b/);
+  assert.match(xml,/event-a%26b/);
   assert.match(xml,/\/state\/CA\//);
   assert.doesNotMatch(xml,/Invalid Date/);
   assert.match(xml,/\/guide\/what-is-no-kings-protest\//);
