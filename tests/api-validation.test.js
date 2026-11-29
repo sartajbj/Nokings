@@ -65,8 +65,8 @@ test("sitemap safely escapes event slugs and ignores invalid last-modified dates
 
 test("map boundary API returns exactly 50 normalized state features",async()=>{
   const originalFetch=globalThis.fetch;
-  const abbreviations=["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
-  globalThis.fetch=async()=>new Response(JSON.stringify({features:abbreviations.map(code=>({type:"Feature",properties:{STATE_ABBR:code},geometry:{type:"Polygon",coordinates:[[[-100,30],[-99,30],[-99,31],[-100,31],[-100,30]]]}}))}),{status:200,headers:{"content-type":"application/geo+json"}});
+  const stateNames={AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming"};
+  globalThis.fetch=async()=>new Response(JSON.stringify({features:Object.entries(stateNames).map(([code,name])=>({type:"Feature",properties:{STATE:String(({AL:"01",AK:"02",AZ:"04",AR:"05",CA:"06",CO:"08",CT:"09",DE:"10",FL:"12",GA:"13",HI:"15",ID:"16",IL:"17",IN:"18",IA:"19",KS:"20",KY:"21",LA:"22",ME:"23",MD:"24",MA:"25",MI:"26",MN:"27",MS:"28",MO:"29",MT:"30",NE:"31",NV:"32",NH:"33",NJ:"34",NM:"35",NY:"36",NC:"37",ND:"38",OH:"39",OK:"40",OR:"41",PA:"42",RI:"44",SC:"45",SD:"46",TN:"47",TX:"48",UT:"49",VT:"50",VA:"51",WA:"53",WV:"54",WI:"55",WY:"56"})[code]),BASENAME:name},geometry:{type:"Polygon",coordinates:[[[-100,30],[-99,30],[-99,31],[-100,31],[-100,30]]]}}))}),{status:200,headers:{"content-type":"application/geo+json"}});
   try{
     const response=await mapStatesGet();
     const body=await response.json();
@@ -82,7 +82,7 @@ test("map boundary API fails closed when fewer than 50 states are returned",asyn
   try{
     const response=await mapStatesGet();
     assert.equal(response.status,502);
-    assert.match((await response.json()).error,/Expected 50 state boundaries/);
+    assert.match((await response.json()).error,/returned 0 of the 50 required/);
   }finally{globalThis.fetch=originalFetch;}
 });
 
