@@ -4,6 +4,7 @@ import { onRequestGet as publicEventsGet } from "../functions/api/events.js";
 import { onRequestPatch as adminEventsPatch } from "../functions/api/admin/events.js";
 import { onRequestPost as publicSubmissionPost } from "../functions/api/submissions.js";
 import { onRequestGet as sitemapGet } from "../functions/sitemap.xml.js";
+import { onRequestGet as mapStatesGet } from "../functions/api/map-states.js";
 
 const token="test-admin-token-that-is-at-least-32-characters-long";
 const jsonRequest=(url,body,headers={})=>new Request(url,{method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify(body)});
@@ -60,4 +61,27 @@ test("sitemap safely escapes event slugs and ignores invalid last-modified dates
   assert.match(xml,/\/state\/CA\//);
   assert.doesNotMatch(xml,/Invalid Date/);
   assert.match(xml,/\/guide\/what-is-no-kings-protest\//);
+});
+
+test("map boundary API returns exactly 50 normalized state features",async()=>{
+  const originalFetch=globalThis.fetch;
+  const abbreviations=["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
+  globalThis.fetch=async()=>new Response(JSON.stringify({features:abbreviations.map(code=>({type:"Feature",properties:{STATE_ABBR:code},geometry:{type:"Polygon",coordinates:[[[-100,30],[-99,30],[-99,31],[-100,31],[-100,30]]]}}))}),{status:200,headers:{"content-type":"application/geo+json"}});
+  try{
+    const response=await mapStatesGet();
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.features.length,50);
+    assert.equal(new Set(body.features.map(feature=>feature.properties.STATE_ABBR)).size,50);
+  }finally{globalThis.fetch=originalFetch;}
+});
+
+test("map boundary API fails closed when fewer than 50 states are returned",async()=>{
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response(JSON.stringify({features:[]}),{status:200});
+  try{
+    const response=await mapStatesGet();
+    assert.equal(response.status,502);
+    assert.match((await response.json()).error,/Expected 50 state boundaries/);
+  }finally{globalThis.fetch=originalFetch;}
 });
