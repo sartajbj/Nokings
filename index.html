@@ -39,6 +39,8 @@
     @media(max-width:1000px){.links{gap:9px}.links a{font-size:12px}.explorer{grid-template-columns:1fr 1fr}.featuregrid{grid-template-columns:repeat(3,1fr)}}
     @media(max-width:760px){.topbar .wrap{padding:7px 0}.nav{min-height:64px}.menu-toggle{display:block}.links{display:none;position:absolute;top:100%;left:0;right:0;background:#fff;padding:14px 20px 18px;border-bottom:1px solid var(--line);box-shadow:0 12px 20px rgba(16,29,53,.12);flex-direction:column;align-items:stretch;gap:4px}.links.open{display:flex}.links a,.links a:not(.nav-cta){display:block;padding:10px 12px}.links a.active{color:#fff}.hero-inner{padding:34px 0;display:block}.hero-side{display:none}.hero h1{font-size:clamp(34px,8vw,46px)}.hero p{font-size:15px}.trustgrid{grid-template-columns:1fr;gap:0;padding:6px 0}.trustitem{justify-content:flex-start;padding:9px 3px;border-right:0;border-bottom:1px solid var(--line)}.trustitem:last-child{border:0}.trusticon{width:31px;height:31px}.explorer{grid-template-columns:1fr}.map-stage{min-height:240px}.sidepanel{padding:16px}.event-results{max-height:none}.featuregrid{grid-template-columns:repeat(2,minmax(0,1fr))}.how-grid{grid-template-columns:repeat(2,1fr)}main{padding-top:22px}.sectionhead{align-items:flex-start;flex-direction:column}}
     @media(max-width:420px){.wrap{width:calc(100% - 28px)}.topbar .wrap{font-size:10px}.topbar .wrap span{max-width:52%}.brand{font-size:18px}.brandmark{width:42px;height:42px}.brand small{font-size:8px}.hero h1{letter-spacing:-1.2px}.searchbox{flex-direction:row;align-items:center}.searchbox button{width:auto;min-width:48px}.searchbox input{font-size:13px}.featuregrid{grid-template-columns:1fr}.how-grid{grid-template-columns:1fr}.map-stage{min-height:205px}.mapcard,.sidepanel{padding:14px}.mapfoot{display:block}.mapfoot span{display:block}}
+
+    .map-controls[hidden]{display:none!important}.map-status{max-width:80%;text-align:center;padding:18px;color:#53627a}.map-stage svg:not([hidden]){width:100%;height:auto;max-height:560px}.submission-form{display:grid;gap:8px}.submission-form label{font-size:13px;font-weight:750;color:var(--navy);margin-top:7px}.submission-form input,.submission-form select,.submission-form textarea{width:100%;min-width:0;border:1px solid #cfd7e2;border-radius:10px;padding:12px;background:#fff;color:var(--ink);font:inherit}.submission-form input:focus,.submission-form select:focus,.submission-form textarea:focus{outline:3px solid rgba(200,61,72,.18);border-color:var(--red)}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form-grid>div{min-width:0}.submission-form button{justify-self:start;border:0;border-radius:10px;padding:12px 20px;background:var(--red);color:#fff;font-weight:800;cursor:pointer}.submission-form button:disabled{opacity:.5;cursor:not-allowed}.form-message{margin:4px 0;color:var(--muted);font-size:13px}.form-message.error{color:#a52c36}.form-message.success{color:#176b50}.turnstile-box{min-height:66px}.honeypot{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;overflow:hidden!important}.submit-note{margin-top:15px}@media(max-width:520px){.form-grid{grid-template-columns:1fr}.submission-form button{width:100%}.map-stage{min-height:250px}.maptoolbar{align-items:flex-start;flex-direction:column;gap:3px}.map-stage .map-status{font-size:13px}}
 </style>
 </head>
 <body id="top">
@@ -65,7 +67,7 @@
     <section class="section" id="usa-map">
       <div class="sectionhead"><div><span class="kicker">Explore by location</span><h2>Find events across the United States</h2><p>Select a state on the map or browse the latest verified public listings.</p></div></div>
       <div class="explorer">
-        <div class="card mapcard"><div class="maptoolbar"><strong>Interactive U.S. map</strong><span>Choose a state to explore</span></div><div class="map-stage" id="map-stage"><p class="muted" id="map-status" role="status">Loading the official 2025 Census state boundaries…</p><div class="map-controls" aria-label="Map controls"><button type="button" id="map-zoom-in" aria-label="Zoom in">+</button><button type="button" id="map-zoom-out" aria-label="Zoom out">−</button><button type="button" id="map-reset" aria-label="Reset map view">↺</button></div><svg id="usa-map-svg" viewBox="0 0 960 620" role="group" aria-label="Interactive map of the 50 United States. Select a state to view its verified events." hidden></svg></div><div class="state-fallback"><label for="state-select">Or choose a state</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>U.S. Census Bureau, 2025 Cartographic Boundary Files; Natural Earth.</span><span>Alaska &amp; Hawaii included</span></div></div>
+        <div class="card mapcard"><div class="maptoolbar"><strong>Interactive U.S. map</strong><span>Choose a state to explore</span></div><div class="map-stage" id="map-stage"><p class="muted" id="map-status" role="status">Loading the official 2025 Census state boundaries…</p><div class="map-controls" id="map-controls" aria-label="Map controls" hidden><button type="button" id="map-zoom-in" aria-label="Zoom in">+</button><button type="button" id="map-zoom-out" aria-label="Zoom out">−</button><button type="button" id="map-reset" aria-label="Reset map view">↺</button></div><svg id="usa-map-svg" viewBox="0 0 960 620" role="group" aria-label="Interactive map of the 50 United States. Select a state to view its verified events." hidden></svg></div><div class="state-fallback"><label for="state-select">Or choose a state</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>U.S. Census Bureau, 2025 Cartographic Boundary Files; Natural Earth.</span><span>Alaska &amp; Hawaii included</span></div></div>
         <aside class="card sidepanel" id="find-events" aria-live="polite"><div class="panel-heading"><div><span class="kicker">Upcoming listings</span><h3>Upcoming No Kings protests</h3></div><a href="/archive/">Past events →</a></div><p>Public events with a traceable source and verified status.</p><div id="event-results" class="event-results"><div class="eventempty"><div class="emptyicon" aria-hidden="true">⌕</div><h3>Loading verified event directory…</h3><p>Only source-checked public listings are displayed.</p></div></div></aside>
       </div>
     </section>
@@ -97,7 +99,22 @@
     </section>
     <section class="section" id="submit">
       <div class="sectionhead"><div><span class="kicker">Community corrections</span><h2>Suggest an event or correction</h2><p>Submissions will open after anti-spam protection is configured. Every suggestion will be reviewed before publication.</p></div></div>
-      <div class="card notice"><span class="notice-icon">i</span><div><strong>Submissions are temporarily closed</strong><p>We are finishing anti-spam protection and moderation safeguards. Event information will not appear publicly until a reviewer independently checks the source, date and public venue. Private gathering locations will not be requested or displayed.</p></div></div>
+      <div class="card submit-card">
+        <p class="muted">Suggest a publicly announced event or report a correction. Submissions are reviewed privately and never published automatically.</p>
+        <form id="submission-form" class="submission-form">
+          <label for="submission-title">Event title</label><input id="submission-title" name="title" required minlength="5" maxlength="160" autocomplete="off">
+          <div class="form-grid"><div><label for="submission-city">City</label><input id="submission-city" name="city" required maxlength="100"></div><div><label for="submission-state">State</label><select id="submission-state" name="state_code" required><option value="">Choose state</option></select></div></div>
+          <label for="submission-date">Event date and start time</label><input id="submission-date" name="starts_at" type="datetime-local" required>
+          <label for="submission-source">Original public event source (HTTPS link)</label><input id="submission-source" name="source_url" type="url" inputmode="url" placeholder="https://…" required>
+          <label for="submission-email">Email (optional, for clarification only)</label><input id="submission-email" name="submitter_email" type="email" maxlength="254" autocomplete="email">
+          <label for="submission-notes">Additional context (optional)</label><textarea id="submission-notes" name="notes" rows="3" maxlength="1500"></textarea>
+          <div class="honeypot" aria-hidden="true"><label for="submission-website">Leave this field empty</label><input id="submission-website" name="website" tabindex="-1" autocomplete="off"></div>
+          <div id="turnstile-box" class="turnstile-box" aria-label="Anti-spam verification"></div>
+          <p id="submission-message" class="form-message" role="status" aria-live="polite">Loading secure submission check…</p>
+          <button id="submission-submit" type="submit" disabled>Submit for review</button>
+        </form>
+        <p class="muted submit-note">A suggestion is not a verified listing. An editor must check its source, date and public venue before anything appears in the directory. Do not submit private meeting locations or personal information.</p>
+      </div>
     </section>
   </main>
   <footer><div class="wrap"><div class="footgrid"><div><div class="footbrand">No Kings Protest Map</div><p class="footnote">An independent directory for public event information. Always confirm details with the original organizer before travelling. Event information can change.</p></div><nav class="footlinks" aria-label="Footer navigation"><a href="/about/">About</a><a href="/editorial-policy/">Editorial & verification policy</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="#submit">Suggest a correction</a><a href="#top">Back to top</a></nav></div><div class="copyright">© <span id="year">2026</span> No Kings Protest Map. Independent project; not affiliated with or endorsed by the No Kings organization.</div></div></footer>
@@ -232,7 +249,7 @@
         const markerLayer=document.createElementNS(ns,"g");markerLayer.setAttribute("id","map-event-markers");layer.appendChild(markerLayer);
         mapSvg.appendChild(layer);
         setupMapControls(layer);
-        mapSvg.hidden=false;mapStatus.hidden=true;
+        mapSvg.hidden=false;mapStatus.hidden=true;document.getElementById("map-controls").hidden=false;
         renderMapMarkers();
       }catch(error){
         console.error("Interactive U.S. map failed to initialize:",error);
@@ -261,6 +278,52 @@
       if(!query){showEmpty("Enter a city, state abbreviation or 5-digit ZIP code to search.");return;}
       searchPlace(query);
     });
+
+    const submissionForm=document.getElementById("submission-form");
+    const submissionMessage=document.getElementById("submission-message");
+    const submissionButton=document.getElementById("submission-submit");
+    let turnstileWidget=null,turnstileToken="";
+    function submissionStatus(message,type=""){submissionMessage.textContent=message;submissionMessage.className="form-message"+(type?" "+type:"");}
+    function fillSubmissionStates(){const select=document.getElementById("submission-state");states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;select.appendChild(option);});}
+    function loadTurnstile(sitekey){
+      return new Promise((resolve,reject)=>{
+        if(window.turnstile){resolve();return;}
+        const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;script.defer=true;script.onload=resolve;script.onerror=()=>reject(new Error("Could not load the anti-spam service."));document.head.appendChild(script);
+      }).then(()=>{
+        turnstileWidget=window.turnstile.render("#turnstile-box",{sitekey,theme:"light",callback:token=>{turnstileToken=token;submissionButton.disabled=false;submissionStatus("Security check complete. You can submit your suggestion.");}, "expired-callback":()=>{turnstileToken="";submissionButton.disabled=true;submissionStatus("Security check expired. Please complete it again.");},"error-callback":()=>{turnstileToken="";submissionButton.disabled=true;submissionStatus("Security check could not load. Please refresh and try again.","error");}});
+      });
+    }
+    async function initializeSubmission(){
+      fillSubmissionStates();
+      try{
+        const response=await fetch("/api/submission-config",{headers:{"accept":"application/json"}});
+        if(!response.ok)throw new Error("Submission configuration is unavailable.");
+        const config=await response.json();
+        if(!config.enabled||!config.sitekey){submissionStatus("Submissions are not enabled yet. The site administrator must add the Cloudflare Turnstile site key and secret before accepting public suggestions.");return;}
+        submissionStatus("Complete the anti-spam check to enable submission.");
+        await loadTurnstile(config.sitekey);
+      }catch(error){submissionStatus("Secure submission is not available right now. Please try again later.","error");}
+    }
+    submissionForm.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!turnstileToken){submissionStatus("Please complete the anti-spam check first.","error");return;}
+      submissionButton.disabled=true;submissionStatus("Sending your suggestion for review…");
+      const form=new FormData(submissionForm);
+      const localDate=String(form.get("starts_at")||"");
+      const startsAt=localDate?new Date(localDate).toISOString():"";
+      const payload={title:String(form.get("title")||"").trim(),city:String(form.get("city")||"").trim(),state_code:String(form.get("state_code")||""),starts_at:startsAt,source_url:String(form.get("source_url")||"").trim(),submitter_email:String(form.get("submitter_email")||"").trim(),notes:String(form.get("notes")||"").trim(),website:String(form.get("website")||""),turnstile_token:turnstileToken};
+      try{
+        const response=await fetch("/api/submissions",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify(payload)});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||"Could not submit this suggestion.");
+        submissionForm.reset();turnstileToken="";if(window.turnstile&&turnstileWidget!==null)window.turnstile.reset(turnstileWidget);
+        submissionButton.disabled=true;submissionStatus("Thank you. Your suggestion is in the private review queue and is not public yet.","success");
+      }catch(error){
+        submissionStatus(error.message||"Submission failed. Please try again.","error");
+        turnstileToken="";if(window.turnstile&&turnstileWidget!==null)window.turnstile.reset(turnstileWidget);
+      }
+    });
+    initializeSubmission();
     loadEvents();loadUsMap();
     document.getElementById("year").textContent=new Date().getFullYear();
   </script>
