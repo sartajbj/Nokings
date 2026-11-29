@@ -9,18 +9,22 @@ function validSource(value) {
   catch { return false; }
 }
 
-async function verifyTurnstile(token, secret, ip) {
+async function verifyTurnstile(token, secret, ip, hostname) {
   if (!secret || !token) return false;
   const body = new FormData();
   body.set("secret", secret);
   body.set("response", token);
+  body.set("idempotency_key", crypto.randomUUID());
   if (ip) body.set("remoteip", ip);
   try {
     const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST", body
     });
+    if (!response.ok) return false;
     const result = await response.json();
-    return result.success === true;
+    return result.success === true &&
+      result.action === "event_submission" &&
+      result.hostname === hostname;
   } catch { return false; }
 }
 
@@ -59,7 +63,7 @@ export async function onRequestPost({ request, env }) {
   if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return json({ error: "Enter a valid email address or leave it blank." }, 400);
   if (notes.length > 1500) return json({ error: "Notes must be under 1,500 characters." }, 400);
 
-  const ok = await verifyTurnstile(String(body.turnstile_token || ""), env.TURNSTILE_SECRET, request.headers.get("CF-Connecting-IP"));
+  const ok = await verifyTurnstile(String(body.turnstile_token || ""), env.TURNSTILE_SECRET, request.headers.get("CF-Connecting-IP"), new URL(request.url).hostname);
   if (!ok) return json({ error: "Please complete the anti-spam check and try again." }, 400);
 
   const id = crypto.randomUUID();
