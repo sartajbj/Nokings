@@ -175,12 +175,21 @@
     states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});
     stateSelect.addEventListener("change",()=>selectState(stateSelect.value));
     async function ensureD3(){
-      if(window.d3&&d3.geoAlbersUsa)return;
-      await new Promise((resolve,reject)=>{
-        const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js";
-        script.onload=resolve;script.onerror=()=>reject(new Error("Map projection library unavailable"));document.head.appendChild(script);
-      });
-      if(!window.d3||!d3.geoAlbersUsa)throw new Error("Map projection library unavailable");
+      if(window.d3&&window.d3.geoAlbersUsa)return;
+      const sources=["https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js","https://unpkg.com/d3-geo@3.1.1/dist/d3-geo.min.js"];
+      let lastError;
+      for(const src of sources){
+        try{
+          await new Promise((resolve,reject)=>{
+            const script=document.createElement("script");script.src=src;script.async=true;
+            script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error("Could not load "+new URL(src).host));};
+            document.head.appendChild(script);
+          });
+          if(window.d3&&window.d3.geoAlbersUsa)return;
+          throw new Error("Projection library loaded without the required map projection.");
+        }catch(error){lastError=error;}
+      }
+      throw lastError||new Error("Map projection library unavailable");
     }
     let mapScale=1,mapX=0,mapY=0,mapWasDragged=false,suppressMapClick=false,mapProjection=null,mapEvents=[];
     function applyMapTransform(layer){layer.setAttribute("transform","translate("+mapX+" "+mapY+") scale("+mapScale+")");}
@@ -254,7 +263,7 @@
         renderMapMarkers();
       }catch(error){
         console.error("Interactive U.S. map failed to initialize:",error);
-        mapStatus.textContent="The map could not load right now. You can still choose any state below; map loading will retry when you refresh.";
+        mapStatus.textContent="The map could not load right now ("+(error&&error.message?error.message:"unknown error")+"). You can still choose a state below.";
         mapStatus.classList.add("map-error");
       }
     }
