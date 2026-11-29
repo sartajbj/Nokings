@@ -198,30 +198,21 @@
     async function loadUsMap(){
       try{
         await ensureD3();
-        // Resolve the current dataset version and exact file path from its metadata.
-        // This avoids a brittle, manually pinned URL that can expire or be mistyped.
-        const metadataResponse=await fetch("https://api.visualizedata.dev/v1/boundaries",{headers:{"accept":"application/json"}});
-        if(!metadataResponse.ok)throw new Error("Boundary dataset metadata unavailable");
-        const metadata=await metadataResponse.json();
-        const files=Array.isArray(metadata.downloads)?metadata.downloads:[];
-        // Metadata versions may expose the filename and URL under different fields.
-        // Inspect all descriptive fields instead of trusting only the first non-empty one.
-        const boundaryFile=files.find(file=>{
-          const label=[file.name,file.path,file.url,file.download_url,file.downloadUrl,file.href]
-            .filter(Boolean).join(" ").toLowerCase();
-          return /states?[-_/ ]?20m/.test(label)&&/\.geojson(?:\?|$)/.test(label);
+        // Stable ArcGIS GeoJSON endpoint for the 50 states plus DC.
+        // Filter by the USPS state abbreviation and exclude DC from this 50-state map.
+        const endpoint="https://services1.arcgis.com/PMShNXB1carltgVf/ArcGIS/rest/services/USA_States/FeatureServer/0/query";
+        const params=new URLSearchParams({
+          where:"1=1",outFields:"STATE_ABBR,STATE_NAME",returnGeometry:"true",
+          outSR:"4326",f:"geojson"
         });
-        if(!boundaryFile)throw new Error("The 1:20m state boundary file was not listed by the dataset.");
-        const fileLocation=boundaryFile.url||boundaryFile.download_url||boundaryFile.downloadUrl||boundaryFile.href||boundaryFile.path;
-        if(!fileLocation)throw new Error("The state boundary file has no download location.");
-        const url=new URL(fileLocation,"https://api.visualizedata.dev").href;
-        const response=await fetch(url,{headers:{"accept":"application/geo+json, application/json"}});
-        if(!response.ok)throw new Error("Boundary geometry unavailable");
+        const response=await fetch(endpoint+"?"+params.toString(),{headers:{"accept":"application/geo+json, application/json"}});
+        if(!response.ok)throw new Error("State boundary service returned HTTP "+response.status);
         const geo=await response.json();
         const features=(geo.features||[]).filter(feature=>{
-          const p=feature.properties||{};const id=String(feature.id||p.id||"");
-          const code=(id.match(/^us-([a-z]{2})$/i)||[])[1]||p.STUSPS||p.stusps||fipsToCode[String(p.STATEFP||p.STATE||p.GEOID||"").padStart(2,"0")];
-          feature.__stateCode=String(code||"").toUpperCase();return states.some(s=>s[1]===feature.__stateCode);
+          const p=feature.properties||{};
+          const code=String(p.STATE_ABBR||p.STUSPS||"").toUpperCase();
+          feature.__stateCode=code;
+          return states.some(s=>s[1]===code);
         });
         if(features.length!==50)throw new Error("Expected 50 state geometries; received "+features.length);
         const projection=d3.geoAlbersUsa().fitExtent([[12,12],[948,588]],{type:"FeatureCollection",features});
@@ -249,9 +240,8 @@
         mapSvg.hidden=false;mapStatus.hidden=true;
         renderMapMarkers();
       }catch(error){
-        // Keep a useful fallback for visitors and a diagnostic in the browser console.
         console.error("Interactive U.S. map failed to initialize:",error);
-        mapStatus.textContent="The interactive map is temporarily unavailable. Please use the state selector below while we restore the map.";
+        mapStatus.textContent="The interactive map could not load right now. Please use the state selector below.";
         mapStatus.classList.add("map-error");
       }
     }
