@@ -291,7 +291,7 @@
         if(window.turnstile){resolve();return;}
         const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;script.defer=true;script.onload=resolve;script.onerror=()=>reject(new Error("Could not load the anti-spam service."));document.head.appendChild(script);
       }).then(()=>{
-        turnstileWidget=window.turnstile.render("#turnstile-box",{sitekey,theme:"light",callback:token=>{turnstileToken=token;submissionButton.disabled=false;submissionStatus("Security check complete. You can submit your suggestion.");}, "expired-callback":()=>{turnstileToken="";submissionButton.disabled=true;submissionStatus("Security check expired. Please complete it again.");},"error-callback":()=>{turnstileToken="";submissionButton.disabled=true;submissionStatus("Security check could not load. Please refresh and try again.","error");}});
+        turnstileWidget=window.turnstile.render("#turnstile-box",{sitekey,theme:"light",action:"event_submission",callback:token=>{turnstileToken=token;submissionButton.disabled=false;submissionStatus("Security check complete. You can submit your suggestion.");}, "expired-callback":()=>{turnstileToken="";submissionButton.disabled=true;submissionStatus("Security check expired. Please complete it again.");},"error-callback":()=>{turnstileToken="";submissionButton.disabled=true;submissionStatus("Security check could not load. Please refresh and try again.","error");}});
       });
     }
     async function initializeSubmission(){
