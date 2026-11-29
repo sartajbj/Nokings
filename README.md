@@ -5,7 +5,7 @@ An independent directory for publicly announced event information. This project 
 ## Current foundation
 
 - Static, mobile-first homepage in `index.html` with a real 50-state geographic map and city/state/ZIP search.
-- The map resolves the current Census boundary file from the upstream dataset metadata rather than relying on a hard-coded version URL.
+- The map loads 50 U.S. state boundaries through a same-origin Pages Function that proxies the Esri USA States Generalized GeoJSON service; the browser does not depend on a third-party map-data CORS response.
 - Cloudflare Pages Functions API in `functions/api/`.
 - D1 schema migrations in `migrations/0001_initial_schema.sql` and `migrations/0002_map_coordinates_and_seed_event.sql` (map coordinates plus the source-checked Dec. 5, 2026 Surprise listing).
 - Event records are private by default (`pending`) and only `verified` or `updated` future records are returned by the public API.
@@ -35,7 +35,7 @@ Only future events in `verified` or `updated` status are returned.
 
 ### Public event submissions
 
-`POST /api/submissions` accepts future event suggestions only after successful Cloudflare Turnstile verification. It stores suggestions in the moderation queue; it does not publish them. Configure the Turnstile site key in the browser form and `TURNSTILE_SECRET` as a Pages secret before opening submissions. The form is intentionally closed until both are configured.
+`POST /api/submissions` accepts future event suggestions only after successful Cloudflare Turnstile verification. It stores suggestions in the moderation queue; it does not publish them. The homepage reads the public site key from `GET /api/submission-config`; set `TURNSTILE_SITE_KEY` as a Pages environment variable and `TURNSTILE_SECRET` as a Pages secret. The API verifies the token with Cloudflare and checks the expected `event_submission` action and request hostname. The form remains disabled until the site key is present; submissions remain pending until an editor independently verifies them.
 
 ### Admin dashboard
 
@@ -106,7 +106,7 @@ Publishing requires an explicit source-confirmation flag and a valid HTTPS sourc
 
 ## Map data and attribution
 
-The interactive state map uses the 2025 U.S. Census cartographic boundary dataset served as GeoJSON by Visualize Data. The source dataset is U.S. Census Bureau public-domain cartographic data. Required credit: “Source: U.S. Census Bureau, 2025 Cartographic Boundary Files. Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.” The browser first reads the dataset metadata endpoint and then loads the listed `states-20m` GeoJSON file, so the version/path is resolved from the provider rather than hard-coded. The map checks that 50 state geometries are present before rendering. The required credit is displayed below the map.
+The interactive map uses Esri's USA States Generalized ArcGIS FeatureServer GeoJSON endpoint through the same-origin `/api/map-states` Pages Function. The function normalizes state abbreviations, excludes non-state records and fails closed unless it receives exactly 50 state geometries. The browser uses D3 Geo for an Albers USA projection, keyboard-accessible state selection, drag navigation and zoom controls. Source: Esri USA States Generalized. Confirm the upstream service remains available before production launch.
 
 ## Additional public pages
 
