@@ -85,3 +85,24 @@ test("map boundary API fails closed when fewer than 50 states are returned",asyn
     assert.match((await response.json()).error,/Expected 50 state boundaries/);
   }finally{globalThis.fetch=originalFetch;}
 });
+
+test("submission config exposes only the public Turnstile site key",async()=>{
+  const {onRequestGet}=await import("../functions/api/submission-config.js");
+  const response=await onRequestGet({env:{TURNSTILE_SITE_KEY:"public-site-key"}});
+  const body=await response.json();
+  assert.equal(response.status,200);
+  assert.equal(body.enabled,true);
+  assert.equal(body.sitekey,"public-site-key");
+  assert.equal(JSON.stringify(body).includes("SECRET"),false);
+});
+
+test("submission rejects a Turnstile token with the wrong action or hostname",async()=>{
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response(JSON.stringify({success:true,action:"login",hostname:"wrong.example"}),{status:200});
+  const DB={prepare(){return{bind(){return{run:async()=>({success:true})}}}}};
+  try{
+    const response=await publicSubmissionPost({request:jsonRequest("https://nokingsprotestmap.com/api/submissions",{title:"Community public event",city:"Example City",state_code:"CA",starts_at:"2099-01-15T10:00:00Z",source_url:"https://organizer.example/event",turnstile_token:"token"}),env:{DB,TURNSTILE_SECRET:"secret"}});
+    assert.equal(response.status,400);
+    assert.match((await response.json()).error,/anti-spam check/);
+  }finally{globalThis.fetch=originalFetch;}
+});
