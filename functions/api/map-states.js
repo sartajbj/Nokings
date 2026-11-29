@@ -7,7 +7,7 @@ function stateCode(properties={}) {
   if(STATES[direct])return direct;
   const name=String(properties.STATE_NAME||properties.BASENAME||properties.NAME||properties.name||"").trim().toLowerCase();
   if(NAME_TO_CODE[name])return NAME_TO_CODE[name];
-  const fips=String(properties.STATE_FIPS||properties.STATEFP||properties.GEOID||properties.FIPS||"").trim().padStart(2,"0");
+  const fips=String(properties.STATE_FIPS||properties.STATEFP||properties.STATE||properties.GEOID||properties.FIPS||"").trim().padStart(2,"0");
   return FIPS_TO_CODE[fips]||"";
 }
 function response(data,status=200,cache="public, max-age=86400, s-maxage=86400") {
