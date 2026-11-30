@@ -287,28 +287,24 @@
     }
     states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});
     stateSelect.addEventListener("change",()=>{if(!stateSelect.value){mapEventFilterState="";loadEvents();if(mapLibre){if(stateLayer)stateLayer.setStyle({color:"#ffffff",weight:1.4,opacity:.95,fillColor:"#dce7f1",fillOpacity:.12});mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:[24,24]});}return;}selectState(stateSelect.value);});
-    function loadLeafletAssets(){
-      return new Promise((resolve,reject)=>{
-        if(window.L&&L.markerClusterGroup){resolve();return;}
-        const cssItems=[
-          ["https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","leaflet-css"],
-          ["https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css","cluster-css"],
-          ["https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css","cluster-default-css"]
-        ];
-        let remaining=cssItems.length+2,failed=false;
-        const done=()=>{if(--remaining===0&&!failed)resolve();};
-        cssItems.forEach(([href,id])=>{
-          if(document.querySelector('link[data-'+id+']')){done();return;}
-          const link=document.createElement("link");link.rel="stylesheet";link.href=href;link.dataset[id.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]="1";
-          link.onload=done;link.onerror=()=>{failed=true;reject(new Error("Map stylesheet failed: "+id));};document.head.appendChild(link);
-        });
-        const scripts=[
-          "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
-          "https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
-        ];
-        scripts.forEach(src=>{const script=document.createElement("script");script.src=src;script.async=true;script.onload=done;script.onerror=()=>{failed=true;reject(new Error("Map script failed: "+src));};document.head.appendChild(script);});
-        setTimeout(()=>{if(remaining>0&&!failed)reject(new Error("Leaflet assets timed out."));},15000);
+    async function loadLeafletAssets(){
+      const addStyle=(href,key)=>new Promise((resolve,reject)=>{
+        if(document.querySelector('link[data-map-style="'+key+'"]')){resolve();return;}
+        const link=document.createElement("link");link.rel="stylesheet";link.href=href;link.dataset.mapStyle=key;
+        link.onload=resolve;link.onerror=()=>reject(new Error("Map stylesheet failed: "+key));document.head.appendChild(link);
       });
+      const addScript=src=>new Promise((resolve,reject)=>{
+        const script=document.createElement("script");script.src=src;script.async=false;
+        script.onload=resolve;script.onerror=()=>reject(new Error("Map script failed: "+src));document.head.appendChild(script);
+      });
+      await Promise.all([
+        addStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","leaflet"),
+        addStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css","cluster"),
+        addStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css","cluster-default")
+      ]);
+      if(!window.L)await addScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js");
+      if(!L.markerClusterGroup)await addScript("https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js");
+      if(!window.L||!L.markerClusterGroup)throw new Error("Leaflet marker clustering did not initialize.");
     }
     const CONTIGUOUS_BOUNDS=[ [24.5,-125], [49.5,-66.5] ];
     let eventMarkerLayer=null,stateLayer=null;
