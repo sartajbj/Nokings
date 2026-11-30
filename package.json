@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "validate": "node --check functions/api/events.js && node --check functions/api/health.js && node --test"
   },
   "engines": {
     "node": ">=20"

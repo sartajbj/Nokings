@@ -54,7 +54,8 @@ export async function onRequestGet({ request, env }) {
       filters: { state: state || null, city: city || null },
       note: "Only published event records with verified or updated status are returned."
     });
-  } catch {
-    return json({ error: "Could not load event listings." }, 500);
+  } catch (error) {
+    console.error("Public events query failed:", error);
+    return json({ error: "Could not load event listings. The database schema or D1 binding may need attention." }, 500);
   }
 }

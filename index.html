@@ -106,6 +106,23 @@
     #usa-map-canvas .map-popup-link{display:flex;justify-content:center;text-align:center;background:#101d35;border-radius:9px;padding:10px 13px}
     @media(max-width:420px){#usa-map-canvas .leaflet-popup-content{min-width:175px}}
 
+
+    /* MapLibre production map controls and accessible fallbacks */
+    #usa-map-canvas{position:relative;width:100%;height:100%;min-height:360px;background:#e8f0f7}
+    .maplibregl-map{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+    .maplibregl-ctrl-group{border-radius:10px!important;overflow:hidden;box-shadow:0 2px 10px rgba(16,29,53,.16)!important}
+    .maplibregl-ctrl button{width:44px!important;height:44px!important}
+    .maplibregl-ctrl-attrib{font-size:10px!important}
+    .maplibre-actions{position:absolute;z-index:5;top:10px;right:10px;display:flex;gap:6px}
+    .map-action{min-width:44px;height:44px;padding:0 11px;border:1px solid #d9e0e9;border-radius:10px;background:#fff;color:#101d35;font-weight:800;box-shadow:0 2px 9px rgba(16,29,53,.15);cursor:pointer}
+    .map-action:focus-visible{outline:3px solid #d62839;outline-offset:2px}
+    .map-popup-title{display:block;color:#101d35;font-size:15px;line-height:1.35;margin-bottom:7px}
+    .map-popup-date,.map-popup-meta{color:#647187;font-size:12px;margin:5px 0}
+    .map-popup-verified{color:#176b50;font-size:12px;font-weight:800;margin:8px 0}
+    .map-popup-link{display:inline-flex;margin-top:7px;background:#101d35;color:#fff!important;text-decoration:none;padding:9px 12px;border-radius:8px;font-weight:750}
+    .map-failed{display:grid;place-items:center;background:linear-gradient(135deg,#eef3f8,#e3ebf4)}
+    .map-failed:after{content:"Map unavailable · browse verified events below";padding:18px;color:#53627a;text-align:center;font-weight:650}
+    @media(max-width:520px){.maplibre-actions{top:auto;bottom:12px;right:10px;flex-wrap:wrap;justify-content:flex-end}.map-action{height:44px;min-width:44px}}
 </style>
 </head>
 <body id="top">
@@ -193,142 +210,155 @@
 
     const mapStatus=document.getElementById("map-status"),stateSelect=document.getElementById("state-select"),results=document.getElementById("event-results");
     const stateName=code=>(states.find(s=>s[1]===code)||["",code])[0];
-    let leafletMap=null,stateGeoLayer=null,eventClusterLayer=null,mapEvents=[],mapFeatures=[],baseTileLayer=null,tileFallbackUsed=false;
+    let mapEvents=[],mapFeatures=[],mapLibre=null,mapEventFilterState="",selectedMapEventId=null;
+    const MAP_STYLE_URL="https://tiles.openfreemap.org/styles/liberty";
+    const CONTIGUOUS_BOUNDS=[[-125,24.5],[-66.5,49.5]];
     function addText(parent,tag,value,className){const el=document.createElement(tag);el.textContent=value||"";if(className)el.className=className;parent.appendChild(el);return el;}
     function showEmpty(text){results.replaceChildren();const box=document.createElement("div");box.className="card eventempty";addText(box,"div","⌕","emptyicon");addText(box,"h3",text);addText(box,"p","No event is displayed unless it has a traceable public source and a verified status.");addText(box,"span","No unverified dates displayed","pill");results.appendChild(box);}
-    async function loadEvents(filters={}){results.replaceChildren();addText(results,"p","Checking verified listings…","muted");const params=new URLSearchParams();if(filters.state)params.set("state",filters.state);if(filters.city)params.set("city",filters.city);try{const response=await fetch("/api/events?"+params.toString(),{headers:{"accept":"application/json"}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Event service is not ready.");mapEvents=data.events||[];renderMapMarkers();const count=document.getElementById("verified-count");if(count)count.textContent=String(data.events.length);if(!data.events.length){showEmpty("No verified upcoming events listed"+(filters.state?" in "+stateName(filters.state):filters.city?" for "+filters.city:"")+" yet.");return;}results.replaceChildren();data.events.forEach(ev=>{const card=document.createElement("article");card.className="card eventcard";const head=document.createElement("div");head.className="eventcard-head";addText(head,"span",ev.status==="updated"?"Updated":"Verified","pill");addText(head,"time",new Date(ev.starts_at).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:ev.timezone||undefined}),"event-date");card.appendChild(head);const title=addText(card,"h3","");const detail=addText(title,"a",ev.title);detail.href="/event/"+encodeURIComponent(ev.slug)+"/";addText(card,"p",ev.city+", "+stateName(ev.state_code),"event-location");if(ev.venue_name)addText(card,"p",ev.venue_name,"muted");if(ev.summary)addText(card,"p",ev.summary);const source=addText(card,"a","View original public source","source-link");source.href=ev.source_url;source.target="_blank";source.rel="noopener noreferrer";const stamp=ev.last_checked_at||ev.updated_at;if(stamp)addText(card,"p","Last checked: "+new Date(stamp).toLocaleDateString("en-US",{dateStyle:"medium"}),"muted");const cta=addText(card,"a","View event details →","event-detail-link");cta.href="/event/"+encodeURIComponent(ev.slug)+"/";results.appendChild(card);});}catch(error){console.error("Event directory request failed:",error);showEmpty("Event directory temporarily unavailable");addText(results,"p","We could not reach the event database just now. Please refresh in a moment; verified listings are never replaced with sample data.","muted");}}
-    function selectState(code,cityFilter=""){const state=states.find(s=>s[1]===code);if(!state)return;stateSelect.value=code;const selectedState=document.getElementById("selected-state");if(selectedState)selectedState.textContent=state[0];const stateCopy=document.getElementById("state-copy");if(stateCopy)stateCopy.textContent="Showing upcoming verified public listings for "+state[0]+".";const stateStatus=document.getElementById("state-status");if(stateStatus)stateStatus.textContent="Verified directory";const stateDetail=document.getElementById("state-detail");if(stateDetail)stateDetail.textContent="Only records checked and approved by an editor can appear.";const stateLink=document.getElementById("state-page-link");if(stateLink){stateLink.href="/state/"+code+"/";stateLink.textContent="Open "+state[0]+" event page →";}loadEvents({state:code,...(cityFilter?{city:cityFilter}:{})});document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});}
-    states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});stateSelect.addEventListener("change",()=>selectState(stateSelect.value));
-    function closeMapPopup(){if(leafletMap)leafletMap.closePopup();}
-    function loadExternalStyle(href){
+    async function loadEvents(filters={}){
+      results.replaceChildren();addText(results,"p","Checking verified listings…","muted");
+      const params=new URLSearchParams();if(filters.state)params.set("state",filters.state);if(filters.city)params.set("city",filters.city);
+      try{
+        const response=await fetch("/api/events?"+params.toString(),{headers:{"accept":"application/json"}});
+        const data=await response.json();if(!response.ok)throw new Error(data.error||"Event service is not ready.");
+        const now=Date.now();
+        mapEvents=(Array.isArray(data.events)?data.events:[]).filter(ev=>Date.parse(ev.starts_at)>now);
+        renderMapLibreMarkers();
+        const count=document.getElementById("verified-count");if(count)count.textContent=String(mapEvents.length);
+        if(!mapEvents.length){showEmpty("No verified upcoming events listed"+(filters.state?" in "+stateName(filters.state):filters.city?" for "+filters.city:"")+" yet.");return;}
+        results.replaceChildren();
+        mapEvents.forEach(ev=>{
+          const card=document.createElement("article");card.className="card eventcard";
+          const head=document.createElement("div");head.className="eventcard-head";
+          addText(head,"span",ev.status==="updated"?"Updated":"Verified","pill");
+          addText(head,"time",new Date(ev.starts_at).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:ev.timezone||undefined}),"event-date");card.appendChild(head);
+          const title=addText(card,"h3","");const detail=addText(title,"a",ev.title);detail.href="/event/"+encodeURIComponent(ev.slug)+"/";
+          addText(card,"p",ev.city+", "+stateName(ev.state_code),"event-location");
+          if(ev.venue_name)addText(card,"p",ev.venue_name,"muted");if(ev.summary)addText(card,"p",ev.summary);
+          const source=addText(card,"a","View original public source","source-link");source.href=ev.source_url;source.target="_blank";source.rel="noopener noreferrer";
+          const stamp=ev.last_checked_at||ev.updated_at;if(stamp)addText(card,"p","Last checked: "+new Date(stamp).toLocaleDateString("en-US",{dateStyle:"medium"}),"muted");
+          const cta=addText(card,"button","Show on map","event-detail-link");cta.type="button";cta.addEventListener("click",()=>focusMapEvent(ev.id));
+          results.appendChild(card);
+        });
+      }catch(error){
+        console.error("Event directory request failed:",error);showEmpty("Event directory temporarily unavailable");
+        addText(results,"p","We could not load the live event database. No sample events or estimated counts are shown.","muted");
+      }
+    }
+    function selectState(code,cityFilter=""){
+      const state=states.find(s=>s[1]===code);if(!state)return;
+      stateSelect.value=code;mapEventFilterState=code;
+      const selectedState=document.getElementById("selected-state");if(selectedState)selectedState.textContent=state[0];
+      const stateCopy=document.getElementById("state-copy");if(stateCopy)stateCopy.textContent="Showing upcoming verified public listings for "+state[0]+".";
+      const stateStatus=document.getElementById("state-status");if(stateStatus)stateStatus.textContent="Verified directory";
+      const stateDetail=document.getElementById("state-detail");if(stateDetail)stateDetail.textContent="Only records checked and approved by an editor can appear.";
+      const stateLink=document.getElementById("state-page-link");if(stateLink){stateLink.href="/state/"+code+"/";stateLink.textContent="Open "+state[0]+" event page →";}
+      if(mapLibre&&mapLibre.getLayer("state-fill"))mapLibre.setPaintProperty("state-fill","fill-color",["case",["==",["get","STATE_ABBR"],code],"#d62839","#dce7f1"]);
+      loadEvents({state:code,...(cityFilter?{city:cityFilter}:{})});
+      document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});
+    }
+    states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});
+    stateSelect.addEventListener("change",()=>{if(!stateSelect.value){mapEventFilterState="";loadEvents();if(mapLibre)mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:500});return;}selectState(stateSelect.value);});
+    function loadMapLibreAssets(){
       return new Promise((resolve,reject)=>{
-        if(document.querySelector('link[href="'+href+'"]')){resolve();return;}
-        const link=document.createElement("link");link.rel="stylesheet";link.href=href;link.onload=resolve;link.onerror=()=>reject(new Error("Map stylesheet could not load."));document.head.appendChild(link);
+        if(window.maplibregl){resolve();return;}
+        const css="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css";
+        if(!document.querySelector('link[data-maplibre-css]')){const link=document.createElement("link");link.rel="stylesheet";link.href=css;link.dataset.maplibreCss="1";document.head.appendChild(link);}
+        const script=document.createElement("script");script.src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js";script.async=true;
+        script.onload=()=>window.maplibregl?resolve():reject(new Error("MapLibre did not initialize."));
+        script.onerror=()=>reject(new Error("MapLibre library could not load."));document.head.appendChild(script);
       });
     }
-    function loadExternalScript(src,test){
-      return new Promise((resolve,reject)=>{
-        if(test()){resolve();return;}
-        const script=document.createElement("script");script.src=src;script.async=true;script.onload=()=>test()?resolve():reject(new Error("Map library did not initialize."));script.onerror=()=>reject(new Error("Map library could not load."));document.head.appendChild(script);
-      });
+    function eventGeoJSON(){
+      return {type:"FeatureCollection",features:mapEvents.filter(ev=>{
+        const lat=Number(ev.latitude),lng=Number(ev.longitude);
+        return ev.latitude!==null&&ev.longitude!==null&&ev.latitude!==""&&ev.longitude!==""&&Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
+      }).map(ev=>({type:"Feature",geometry:{type:"Point",coordinates:[Number(ev.longitude),Number(ev.latitude)]},properties:{
+        id:String(ev.id),title:String(ev.title||""),city:String(ev.city||""),state_code:String(ev.state_code||""),starts_at:String(ev.starts_at||""),timezone:String(ev.timezone||"UTC"),source_url:String(ev.source_url||""),last_checked_at:String(ev.last_checked_at||ev.updated_at||""),status:String(ev.status||"verified"),venue_name:String(ev.venue_name||""),selected:String(ev.id)===String(selectedMapEventId)
+      }}))};
     }
-    async function ensureLeaflet(){
-      await loadExternalStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css");
-      await loadExternalStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css");
-      await loadExternalStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css");
-      await loadExternalScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",()=>!!window.L);
-      await loadExternalScript("https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js",()=>!!window.L?.markerClusterGroup);
+    function renderMapLibreMarkers(){
+      if(!mapLibre||!mapLibre.isStyleLoaded())return;
+      const source=mapLibre.getSource("public-events");
+      if(source)source.setData(eventGeoJSON());
+      if(mapEventFilterState&&mapLibre.getLayer("state-fill"))mapLibre.setPaintProperty("state-fill","fill-color",["case",["==",["get","STATE_ABBR"],mapEventFilterState],"#d62839","#dce7f1"]);
     }
-    function eventPinIcon(selected=false){
-      return L.divIcon({className:"event-marker-icon",html:'<span class="event-pin'+(selected?' event-pin-selected':'')+'" aria-hidden="true"></span>',iconSize:[30,38],iconAnchor:[15,37],popupAnchor:[0,-34]});
-    }
-    function eventPopupContent(ev){
+    function eventPopupNode(p){
       const box=document.createElement("div");
-      const title=addText(box,"strong",ev.title,"map-popup-title");
-      addText(box,"div",ev.starts_at?new Date(ev.starts_at).toLocaleString("en-US",{weekday:"short",day:"numeric",month:"short",timeStyle:"short",timeZone:ev.timezone||undefined}):"Date/time not provided","map-popup-date");
-      addText(box,"div",[ev.city,stateName(ev.state_code),ev.venue].filter(Boolean).join(" · "),"map-popup-meta");
-      const checked=ev.last_checked_at||ev.checked_at||ev.updated_at;
-      addText(box,"div","✓ Verified public event"+(checked?" · checked "+new Date(checked).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"}):""),"map-popup-verified");
-      if(ev.source_url){const link=addText(box,"a","Open original source","map-popup-link");link.href=ev.source_url;link.target="_blank";link.rel="noopener noreferrer";}
+      addText(box,"strong",p.title,"map-popup-title");
+      const date=p.starts_at?new Date(p.starts_at).toLocaleString("en-US",{weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:p.timezone||"UTC"}):"Date/time not provided";
+      addText(box,"div",date,"map-popup-date");
+      addText(box,"div",[p.city,p.state_code,p.venue_name].filter(Boolean).join(" · "),"map-popup-meta");
+      const checked=p.last_checked_at?new Date(p.last_checked_at).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"}):"";
+      addText(box,"div","✓ Verified"+(checked?" · checked "+checked:""),"map-popup-verified");
+      if(p.source_url){const link=addText(box,"a","Open original source","map-popup-link");link.href=p.source_url;link.target="_blank";link.rel="noopener noreferrer";}
       return box;
     }
-    function renderMapMarkers(){
-      if(!leafletMap||!eventClusterLayer)return;
-      eventClusterLayer.clearLayers();
-      const icon=eventPinIcon();
-      mapEvents.forEach(ev=>{
-        const lat=Number(ev.latitude),lon=Number(ev.longitude);
-        if(ev.latitude===null||ev.longitude===null||ev.latitude===""||ev.longitude===""||!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180)return;
-        const marker=L.marker([lat,lon],{icon,title:ev.title,alt:ev.title});
-        marker.bindPopup(eventPopupContent(ev),{maxWidth:310,autoPan:true,closeButton:true});
-        marker.on("popupopen",()=>marker.setIcon(eventPinIcon(true)));
-        marker.on("popupclose",()=>marker.setIcon(icon));
-        eventClusterLayer.addLayer(marker);
-      });
+    function focusMapEvent(id){
+      if(!mapLibre)return;const ev=mapEvents.find(item=>String(item.id)===String(id));if(!ev||ev.latitude==null||ev.longitude==null)return;
+      selectedMapEventId=String(ev.id);renderMapLibreMarkers();
+      mapLibre.flyTo({center:[Number(ev.longitude),Number(ev.latitude)],zoom:12,duration:850});
+      const open=()=>{const features=mapLibre.queryRenderedFeatures({layers:["event-points"]}).filter(f=>String(f.properties.id)===String(id));if(features[0])new maplibregl.Popup({closeButton:true,maxWidth:"320px"}).setLngLat(features[0].geometry.coordinates).setDOMContent(eventPopupNode(features[0].properties)).addTo(mapLibre);};
+      mapLibre.once("idle",open);
     }
-    function selectMapState(feature){
-      const props=feature.properties||{};
-      const code=props.STATE_ABBR||props.STUSPS||props.STUSAB||"";
-      if(code){
-        if(leafletMap&&stateGeoLayer){
-          const layer=stateGeoLayer.getLayers().find(item=>(item.feature?.properties?.STATE_ABBR||item.feature?.properties?.STUSPS||item.feature?.properties?.STUSAB)===code);
-          if(layer)leafletMap.fitBounds(layer.getBounds(),{padding:[24,24],maxZoom:7});
-        }
-        selectState(code);
-      }
+    function addMapAction(label,text,handler){
+      const button=document.createElement("button");button.type="button";button.className="map-action";button.textContent=text;button.setAttribute("aria-label",label);button.title=label;button.addEventListener("click",handler);return button;
     }
     async function loadUsMap(){
       const canvas=document.getElementById("usa-map-canvas");if(!canvas||!mapStatus)return;
       try{
-        await ensureLeaflet();
+        await loadMapLibreAssets();
         const response=await fetch("/api/map-states",{headers:{"accept":"application/geo+json, application/json"}});
         if(!response.ok)throw new Error("State boundary service returned HTTP "+response.status+".");
         const geo=await response.json();
-        if(!geo||geo.type!=="FeatureCollection"||!Array.isArray(geo.features)||geo.features.length!==50)throw new Error("The state boundary service did not return all 50 states.");
+        if(!geo||geo.type!=="FeatureCollection"||!Array.isArray(geo.features)||geo.features.length!==50)throw new Error("State boundary service did not return all 50 states.");
         mapFeatures=geo.features;
-        canvas.replaceChildren();closeMapPopup();
-        leafletMap=L.map(canvas,{zoomControl:false,scrollWheelZoom:true,minZoom:3,maxZoom:18,maxBounds:[[17,-170],[72,-60]],maxBoundsViscosity:.85,preferCanvas:true});
-        leafletMap.fitBounds([[24.5,-125],[49.5,-66.5]],{padding:[12,12]});
-        L.control.zoom({position:"topleft"}).addTo(leafletMap);
-        const ResetControl=L.Control.extend({options:{position:"topleft"},onAdd:function(){
-          const button=L.DomUtil.create("button","leaflet-bar leaflet-control leaflet-control-reset");button.type="button";button.title="Reset to the contiguous United States";button.setAttribute("aria-label","Reset map view");button.innerHTML="↺";
-          L.DomEvent.disableClickPropagation(button);L.DomEvent.on(button,"click",()=>leafletMap.fitBounds([[24.5,-125],[49.5,-66.5]],{padding:[12,12]}));return button;
-        }});
-        leafletMap.addControl(new ResetControl());
-        // Clean street basemap with automatic fallbacks. CARTO Positron is the
-        // requested light style; OSM and Esri are fallbacks if a provider is blocked.
-        const tileProviders=[
-          {url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",options:{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},
-          {url:"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",options:{subdomains:"abcd",maxZoom:20,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'}},
-          {url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",options:{maxZoom:19,attribution:'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, HERE, Garmin, USGS, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}}
-        ];
-        let tileProviderIndex=0,tileProviderTimer=null;
-        const useTileProvider=()=>{
-          if(tileProviderTimer)clearTimeout(tileProviderTimer);
-          if(baseTileLayer&&leafletMap.hasLayer(baseTileLayer))leafletMap.removeLayer(baseTileLayer);
-          const provider=tileProviders[tileProviderIndex];
-          baseTileLayer=L.tileLayer(provider.url,{...provider.options,errorTileUrl:"",keepBuffer:3,updateWhenIdle:true,updateWhenZooming:false});
-          let errors=0,loaded=0,switched=false;
-          const tryFallback=()=>{
-            if(switched||loaded>0)return;
-            switched=true;
-            if(tileProviderIndex<tileProviders.length-1){tileProviderIndex++;useTileProvider();}
-            else{
-              tileFallbackUsed=true;
-              mapStatus.hidden=false;
-              mapStatus.textContent="Street map tiles are blocked or unavailable on this connection. The state selector, verified event list and saved-coordinate pins remain available.";
-            }
-          };
-          baseTileLayer.on("tileload",()=>{loaded++;if(loaded>=2&&tileProviderTimer){clearTimeout(tileProviderTimer);tileProviderTimer=null;}});
-          baseTileLayer.on("tileerror",()=>{errors++;if(errors>=4&&loaded<2)tryFallback();});
-          baseTileLayer.addTo(leafletMap);
-          tileProviderTimer=setTimeout(()=>{if(loaded<2)tryFallback();},7000);
-        };
-        tileFallbackUsed=false;
-        useTileProvider();
-        stateGeoLayer=L.geoJSON(geo,{style:()=>({color:"#ffffff",weight:1.15,opacity:.95,fillColor:"#dce7f1",fillOpacity:.12}),onEachFeature:(feature,layer)=>{
-          const props=feature.properties||{},name=props.STATE_NAME||props.NAME||props.BASENAME||"U.S. state";
-          layer.bindTooltip(name,{sticky:true,direction:"auto"});
-          layer.on("click",()=>selectMapState(feature));
-          layer.on("mouseover",()=>layer.setStyle({fillColor:"#ef9aa0",fillOpacity:.42,weight:1.8}));
-          layer.on("mouseout",()=>stateGeoLayer.resetStyle(layer));
-        }}).addTo(leafletMap);
-        eventClusterLayer=L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,zoomToBoundsOnClick:true,disableClusteringAtZoom:9,maxClusterRadius:48,iconCreateFunction:cluster=>{
-          const count=cluster.getChildCount();const size=count<10?"small":count<50?"medium":"large";
-          return L.divIcon({html:'<span>'+count+'</span>',className:"marker-cluster marker-cluster-"+size,iconSize:L.point(42,42)});
-        }});
-        leafletMap.addLayer(eventClusterLayer);
-        renderMapMarkers();
-        mapStatus.hidden=true;
-        requestAnimationFrame(()=>leafletMap?.invalidateSize());
-        if(window._noKingsLeafletResize)window.removeEventListener("resize",window._noKingsLeafletResize);
-        window._noKingsLeafletResize=()=>{if(leafletMap)leafletMap.invalidateSize({pan:false});};
-        window.addEventListener("resize",window._noKingsLeafletResize,{passive:true});
-        leafletMap.on("load",()=>leafletMap.invalidateSize());
+        canvas.replaceChildren();
+        mapLibre=new maplibregl.Map({container:canvas,style:MAP_STYLE_URL,center:[-96,38],zoom:3.2,minZoom:2,maxZoom:18,attributionControl:false,dragRotate:false,pitchWithRotate:false,renderWorldCopies:false,cooperativeGestures:true});
+        mapLibre.addControl(new maplibregl.NavigationControl({showCompass:false,visualizePitch:false}),"top-left");
+        mapLibre.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:"OpenFreeMap · OpenMapTiles · OpenStreetMap contributors"}),"bottom-right");
+        const actions=document.createElement("div");actions.className="maplibre-actions";
+        actions.append(
+          addMapAction("Reset to contiguous United States","⌂",()=>mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:500})),
+          addMapAction("Show Alaska","AK",()=>mapLibre.fitBounds([[-179,51],[-129,72]],{padding:24,duration:650})),
+          addMapAction("Show Hawaii","HI",()=>mapLibre.fitBounds([[-161,18],[-154,23]],{padding:24,duration:650}))
+        );canvas.appendChild(actions);
+        mapLibre.on("error",event=>{console.warn("MapLibre map error:",event.error||event);});
+        mapLibre.on("load",()=>{
+          mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:0});
+          mapLibre.addSource("us-states",{type:"geojson",data:geo});
+          const makePin=(id,color)=>{const pinCanvas=document.createElement("canvas");pinCanvas.width=40;pinCanvas.height=48;const pinCtx=pinCanvas.getContext("2d");pinCtx.fillStyle=color;pinCtx.strokeStyle="#ffffff";pinCtx.lineWidth=3;pinCtx.beginPath();pinCtx.moveTo(20,45);pinCtx.bezierCurveTo(17,39,3,26,3,17);pinCtx.arc(20,17,17,Math.PI,0,true);pinCtx.bezierCurveTo(37,26,23,39,20,45);pinCtx.closePath();pinCtx.fill();pinCtx.stroke();pinCtx.fillStyle="#ffffff";pinCtx.beginPath();pinCtx.arc(20,17,5.5,0,Math.PI*2);pinCtx.fill();mapLibre.addImage(id,pinCanvas,{pixelRatio:2});};makePin("no-kings-event-pin","#101d35");makePin("no-kings-selected-pin","#d62839");
+          mapLibre.addLayer({id:"state-fill",type:"fill",source:"us-states",paint:{"fill-color":"#dce7f1","fill-opacity":0.14}});
+          mapLibre.addLayer({id:"state-outline",type:"line",source:"us-states",paint:{"line-color":"#ffffff","line-width":1.2,"line-opacity":0.95}});
+          mapLibre.addSource("public-events",{type:"geojson",data:eventGeoJSON(),cluster:true,clusterRadius:50,clusterMaxZoom:13});
+          mapLibre.addLayer({id:"event-clusters",type:"circle",source:"public-events",filter:["has","point_count"],paint:{"circle-color":"#101d35","circle-opacity":0.92,"circle-radius":["step",["get","point_count"],19,10,23,50,28],"circle-stroke-color":"#ffffff","circle-stroke-width":3}});
+          mapLibre.addLayer({id:"event-cluster-count",type:"symbol",source:"public-events",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-font":["Open Sans Bold","Arial Unicode MS Bold"],"text-size":12},paint:{"text-color":"#ffffff"}});
+          mapLibre.addLayer({id:"event-points",type:"symbol",source:"public-events",filter:["!",["has","point_count"]],layout:{"icon-image":["case",["==",["get","selected"],true],"no-kings-selected-pin","no-kings-event-pin"],"icon-size":["case",["==",["get","selected"],true],1,0.8],"icon-allow-overlap":true,"icon-anchor":"bottom"},paint:{"icon-color":"#101d35"}});
+          mapLibre.on("click","event-clusters",event=>{
+            const feature=mapLibre.queryRenderedFeatures(event.point,{layers:["event-clusters"]})[0];if(!feature)return;
+            mapLibre.getSource("public-events").getClusterExpansionZoom(feature.properties.cluster_id,(error,zoom)=>{if(!error)mapLibre.easeTo({center:feature.geometry.coordinates,zoom});});
+          });
+          mapLibre.on("click","event-points",event=>{
+            const feature=event.features&&event.features[0];if(!feature)return;
+            selectedMapEventId=String(feature.properties.id);renderMapLibreMarkers();
+            new maplibregl.Popup({closeButton:true,maxWidth:"320px"}).setLngLat(feature.geometry.coordinates).setDOMContent(eventPopupNode(feature.properties)).addTo(mapLibre);
+          });
+          mapLibre.on("click","state-fill",event=>{
+            const props=event.features?.[0]?.properties||{};const code=props.STATE_ABBR||props.STUSPS||props.STUSAB;
+            if(code&&states.some(item=>item[1]===code)){mapLibre.setPaintProperty("state-fill","fill-color",["case",["==",["get","STATE_ABBR"],code],"#d62839","#dce7f1"]);selectState(code);}
+          });
+          ["event-clusters","event-points","state-fill"].forEach(layer=>mapLibre.on("mouseenter",layer,()=>mapLibre.getCanvas().style.cursor="pointer"));
+          ["event-clusters","event-points","state-fill"].forEach(layer=>mapLibre.on("mouseleave",layer,()=>mapLibre.getCanvas().style.cursor=""));
+          renderMapLibreMarkers();mapStatus.hidden=true;
+          requestAnimationFrame(()=>mapLibre?.resize());
+          if(window._noKingsMapResize)window.removeEventListener("resize",window._noKingsMapResize);
+          window._noKingsMapResize=()=>mapLibre?.resize();window.addEventListener("resize",window._noKingsMapResize,{passive:true});
+        });
+        mapLibre.on("style.load",()=>{if(mapLibre&&mapLibre.isStyleLoaded())renderMapLibreMarkers();});
+        setTimeout(()=>{if(mapStatus.hidden===false)return;if(!mapLibre||!mapLibre.isStyleLoaded()){mapStatus.hidden=false;mapStatus.textContent="The street map could not load on this connection. Use the state selector and verified event list below; no event locations are fabricated.";canvas.classList.add("map-failed");}},12000);
       }catch(error){
-        console.error("Interactive U.S. map failed:",error);
-        canvas.replaceChildren();mapStatus.hidden=false;
-        mapStatus.textContent="The interactive map is temporarily unavailable. Use the state selector and verified event list below.";
+        console.error("Interactive MapLibre map failed:",error);canvas.replaceChildren();canvas.classList.add("map-failed");mapStatus.hidden=false;
+        mapStatus.textContent="The interactive street map is unavailable right now. Use the state selector and verified event list below.";
       }
     }
     async function searchPlace(query){

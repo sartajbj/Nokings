@@ -5,7 +5,7 @@ An independent directory for publicly announced event information. This project 
 ## Current foundation
 
 - Static, mobile-first homepage in `index.html` with a real 50-state geographic map and city/state/ZIP search.
-- The map loads 50 U.S. state boundaries through a same-origin Pages Function that proxies the Esri USA States Generalized GeoJSON service; the browser does not depend on a third-party map-data CORS response.
+- The map uses pinned MapLibre GL JS 5.6.1 and the OpenFreeMap Liberty style, with same-origin U.S. state GeoJSON, clustered event markers, and a state-selector fallback when WebGL or map tiles are unavailable.
 - Cloudflare Pages Functions API in `functions/api/`.
 - D1 schema migrations in `migrations/0001_initial_schema.sql` and `migrations/0002_map_coordinates_and_seed_event.sql` (map coordinates plus the source-checked Dec. 5, 2026 Surprise listing).
 - Event records are private by default (`pending`) and only `verified` or `updated` future records are returned by the public API.
@@ -106,7 +106,7 @@ Publishing requires an explicit source-confirmation flag and a valid HTTPS sourc
 
 ## Map data and attribution
 
-The homepage map uses Leaflet with a CARTO Positron light basemap, OpenStreetMap fallback tiles, navy verified-event markers and marker clustering. It opens on the contiguous United States, includes a reset control, and keeps the state selector and event directory usable if both tile providers fail. Event pins are generated only from verified future records returned by `/api/events`; records without valid coordinates remain visible in the event list but are not assigned invented map locations. Attribution for OpenStreetMap and CARTO is shown on the map.
+The homepage map uses MapLibre GL JS 5.6.1 with the OpenFreeMap Liberty style. The style URL is kept in one constant in `index.html`; it requires no API key. State boundaries come from the same-origin `/api/map-states` endpoint. Verified future events with valid saved coordinates are rendered as navy pins and clustered at lower zoom levels; records without coordinates remain in the event list and are never assigned invented locations. The map starts on the contiguous United States and includes reset, Alaska and Hawaii shortcuts. Attribution names OpenFreeMap, OpenMapTiles and OpenStreetMap contributors. If WebGL, the style or tiles are blocked, the map area shows a clear fallback and the state selector and verified event list remain available.
 
 ## Additional public pages
 
@@ -126,4 +126,4 @@ The homepage map uses Leaflet with a CARTO Positron light basemap, OpenStreetMap
 - Configure Turnstile site and secret keys before enabling public submissions.
 - Review privacy, terms, contact/correction process and retention details against actual services before launch.
 - Confirm upstream boundary API and ZIP lookup service availability; test the map, ZIP search, state pages, event pages and sitemap on mobile and desktop.
-- API regression tests run through GitHub Actions on pushes and pull requests (`npm test`). Review the Actions result after each change and monitor Cloudflare error logs before opening submissions.
+- Run `npm run validate` locally before pushing; it checks the public API JavaScript syntax and runs the Node regression tests. API regression tests also run through GitHub Actions on pushes and pull requests (`npm test`). Review the Actions result after each change and monitor Cloudflare error logs before opening submissions.
