@@ -175,8 +175,9 @@
     states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});
     stateSelect.addEventListener("change",()=>selectState(stateSelect.value));
     async function ensureD3(){
-      if(window.d3&&window.d3.geoAlbersUsa)return;
-      const sources=["https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js","https://unpkg.com/d3-geo@3.1.1/dist/d3-geo.min.js"];
+      const hasMapProjection=()=>window.d3&&typeof window.d3.geoAlbersUsa==="function"&&typeof window.d3.geoPath==="function";
+      if(hasMapProjection())return;
+      const sources=["https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js","https://unpkg.com/d3@7.9.0/dist/d3.min.js"];
       let lastError;
       for(const src of sources){
         try{
@@ -185,11 +186,11 @@
             script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error("Could not load "+new URL(src).host));};
             document.head.appendChild(script);
           });
-          if(window.d3&&window.d3.geoAlbersUsa)return;
-          throw new Error("Projection library loaded without the required map projection.");
+          if(hasMapProjection())return;
+          throw new Error("D3 loaded without geoAlbersUsa or geoPath.");
         }catch(error){lastError=error;}
       }
-      throw lastError||new Error("Map projection library unavailable");
+      throw lastError||new Error("D3 map library unavailable");
     }
     let mapScale=1,mapX=0,mapY=0,mapWasDragged=false,suppressMapClick=false,mapProjection=null,mapEvents=[];
     function applyMapTransform(layer){layer.setAttribute("transform","translate("+mapX+" "+mapY+") scale("+mapScale+")");}
