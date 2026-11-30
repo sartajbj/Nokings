@@ -74,7 +74,29 @@
     @media(max-width:760px){.map-stage{height:420px;min-height:360px}}
     @media(max-width:420px){.map-stage{height:390px;min-height:350px}.vector-map-controls button{width:38px;height:38px}}
 
-  </style>
+  
+    /* Leaflet U.S. event map: polished responsive controls, pins and clusters */
+    .map-stage{display:block!important;position:relative;height:clamp(420px,52vw,620px)!important;min-height:420px!important;background:#e8f0f7!important;overflow:hidden;border-radius:16px}
+    #usa-map-canvas{width:100%;height:100%;min-height:420px;z-index:1;border-radius:16px}
+    #usa-map-canvas .leaflet-container{width:100%;height:100%;background:#e8f0f7;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+    #usa-map-canvas .leaflet-control-zoom a{color:#101d35!important;font-weight:800}
+    #usa-map-canvas .leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.88)!important}
+    #usa-map-canvas .leaflet-control-reset{width:30px;height:30px;display:grid;place-items:center;background:#fff;color:#101d35;font-size:22px;font-weight:800;text-decoration:none;border-radius:4px;box-shadow:0 1px 5px rgba(16,29,53,.2);cursor:pointer}
+    #usa-map-canvas .event-marker-icon{background:transparent;border:0}
+    #usa-map-canvas .event-pin{display:block;position:relative;width:25px;height:25px;background:#101d35;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 3px 9px rgba(16,29,53,.38)}
+    #usa-map-canvas .event-pin:after{content:"";position:absolute;width:7px;height:7px;left:6px;top:6px;background:#fff;border-radius:50%}
+    #usa-map-canvas .marker-cluster{background:rgba(16,29,53,.18);border-radius:50%}
+    #usa-map-canvas .marker-cluster span{display:flex;width:32px;height:32px;margin:5px;align-items:center;justify-content:center;border-radius:50%;background:#101d35;color:#fff;font-size:12px;font-weight:850;border:2px solid #fff}
+    #usa-map-canvas .leaflet-popup-content-wrapper{border-radius:13px;box-shadow:0 8px 28px rgba(16,29,53,.2)}
+    #usa-map-canvas .leaflet-popup-content{margin:14px 17px;line-height:1.45;min-width:190px}
+    #usa-map-canvas .map-popup-title{display:block;color:#101d35;font-size:14px;line-height:1.35;margin-bottom:8px}
+    #usa-map-canvas .map-popup-meta{color:#647187;font-size:12px;margin:5px 0}
+    #usa-map-canvas .map-popup-verified{color:#176b50;font-size:12px;font-weight:800;margin:8px 0}
+    #usa-map-canvas .map-popup-link{display:inline-flex;margin-top:7px;background:#101d35;color:#fff!important;text-decoration:none;padding:8px 11px;border-radius:8px;font-size:12px;font-weight:750}
+    .map-status{display:none!important}
+    @media(max-width:760px){.map-stage{height:440px!important;min-height:440px!important}#usa-map-canvas{min-height:440px}}
+    @media(max-width:420px){.map-stage{height:410px!important;min-height:410px!important}#usa-map-canvas{min-height:410px}}
+</style>
 </head>
 <body id="top">
   
@@ -161,108 +183,117 @@
 
     const mapStatus=document.getElementById("map-status"),stateSelect=document.getElementById("state-select"),results=document.getElementById("event-results");
     const stateName=code=>(states.find(s=>s[1]===code)||["",code])[0];
-    let mapSvg=null,mapLayer=null,mapProjection=null,mapPath=null,mapEvents=[],mapFeatures=[],mapZoom=1,mapPan={x:0,y:0},mapDrag=null;
+    let leafletMap=null,stateGeoLayer=null,eventClusterLayer=null,mapEvents=[],mapFeatures=[],baseTileLayer=null,tileFallbackUsed=false;
     function addText(parent,tag,value,className){const el=document.createElement(tag);el.textContent=value||"";if(className)el.className=className;parent.appendChild(el);return el;}
     function showEmpty(text){results.replaceChildren();const box=document.createElement("div");box.className="card eventempty";addText(box,"div","⌕","emptyicon");addText(box,"h3",text);addText(box,"p","No event is displayed unless it has a traceable public source and a verified status.");addText(box,"span","No unverified dates displayed","pill");results.appendChild(box);}
     async function loadEvents(filters={}){results.replaceChildren();addText(results,"p","Checking verified listings…","muted");const params=new URLSearchParams();if(filters.state)params.set("state",filters.state);if(filters.city)params.set("city",filters.city);try{const response=await fetch("/api/events?"+params.toString(),{headers:{"accept":"application/json"}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Event service is not ready.");mapEvents=data.events||[];renderMapMarkers();const count=document.getElementById("verified-count");if(count)count.textContent=String(data.events.length);if(!data.events.length){showEmpty("No verified upcoming events listed"+(filters.state?" in "+stateName(filters.state):filters.city?" for "+filters.city:"")+" yet.");return;}results.replaceChildren();data.events.forEach(ev=>{const card=document.createElement("article");card.className="card eventcard";const head=document.createElement("div");head.className="eventcard-head";addText(head,"span",ev.status==="updated"?"Updated":"Verified","pill");addText(head,"time",new Date(ev.starts_at).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:ev.timezone||undefined}),"event-date");card.appendChild(head);const title=addText(card,"h3","");const detail=addText(title,"a",ev.title);detail.href="/event/"+encodeURIComponent(ev.slug)+"/";addText(card,"p",ev.city+", "+stateName(ev.state_code),"event-location");if(ev.venue_name)addText(card,"p",ev.venue_name,"muted");if(ev.summary)addText(card,"p",ev.summary);const source=addText(card,"a","View original public source","source-link");source.href=ev.source_url;source.target="_blank";source.rel="noopener noreferrer";const stamp=ev.last_checked_at||ev.updated_at;if(stamp)addText(card,"p","Last checked: "+new Date(stamp).toLocaleDateString("en-US",{dateStyle:"medium"}),"muted");const cta=addText(card,"a","View event details →","event-detail-link");cta.href="/event/"+encodeURIComponent(ev.slug)+"/";results.appendChild(card);});}catch(error){console.error("Event directory request failed:",error);showEmpty("Event directory temporarily unavailable");addText(results,"p","We could not reach the event database just now. Please refresh in a moment; verified listings are never replaced with sample data.","muted");}}
     function selectState(code,cityFilter=""){const state=states.find(s=>s[1]===code);if(!state)return;stateSelect.value=code;const selectedState=document.getElementById("selected-state");if(selectedState)selectedState.textContent=state[0];const stateCopy=document.getElementById("state-copy");if(stateCopy)stateCopy.textContent="Showing upcoming verified public listings for "+state[0]+".";const stateStatus=document.getElementById("state-status");if(stateStatus)stateStatus.textContent="Verified directory";const stateDetail=document.getElementById("state-detail");if(stateDetail)stateDetail.textContent="Only records checked and approved by an editor can appear.";const stateLink=document.getElementById("state-page-link");if(stateLink){stateLink.href="/state/"+code+"/";stateLink.textContent="Open "+state[0]+" event page →";}loadEvents({state:code,...(cityFilter?{city:cityFilter}:{})});document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});}
     states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});stateSelect.addEventListener("change",()=>selectState(stateSelect.value));
-    function closeMapPopup(){const shell=document.getElementById("map-popup-shell");if(shell){shell.hidden=true;shell.replaceChildren();}}
-    function mapEventCoordinates(ev){const lat=Number(ev.latitude),lon=Number(ev.longitude);if(!Number.isFinite(lat)||!Number.isFinite(lon)||ev.latitude===""||ev.longitude==="")return null;const point=mapProjection?.([lon,lat]);return point&&point.every(Number.isFinite)?{x:point[0],y:point[1]}:null;}
-    function showMapPopup(ev,point){
-      const shell=document.getElementById("map-popup-shell");if(!shell)return;
-      shell.replaceChildren();const box=document.createElement("div");box.className="map-popup-card";
-      const close=document.createElement("button");close.type="button";close.className="map-popup-close";close.setAttribute("aria-label","Close event details");close.textContent="×";close.addEventListener("click",closeMapPopup);box.appendChild(close);
-      addText(box,"strong",ev.title,"map-popup-title");
+    function closeMapPopup(){if(leafletMap)leafletMap.closePopup();}
+    function loadExternalStyle(href){
+      return new Promise((resolve,reject)=>{
+        if(document.querySelector('link[href="'+href+'"]')){resolve();return;}
+        const link=document.createElement("link");link.rel="stylesheet";link.href=href;link.onload=resolve;link.onerror=()=>reject(new Error("Map stylesheet could not load."));document.head.appendChild(link);
+      });
+    }
+    function loadExternalScript(src,test){
+      return new Promise((resolve,reject)=>{
+        if(test()){resolve();return;}
+        const script=document.createElement("script");script.src=src;script.async=true;script.onload=()=>test()?resolve():reject(new Error("Map library did not initialize."));script.onerror=()=>reject(new Error("Map library could not load."));document.head.appendChild(script);
+      });
+    }
+    async function ensureLeaflet(){
+      await loadExternalStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css");
+      await loadExternalStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css");
+      await loadExternalStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css");
+      await loadExternalScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",()=>!!window.L);
+      await loadExternalScript("https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js",()=>!!window.L?.markerClusterGroup);
+    }
+    function eventPinIcon(){
+      return L.divIcon({className:"event-marker-icon",html:'<span class="event-pin" aria-hidden="true"></span>',iconSize:[30,38],iconAnchor:[15,37],popupAnchor:[0,-34]});
+    }
+    function eventPopupContent(ev){
+      const box=document.createElement("div");
+      const title=addText(box,"strong",ev.title,"map-popup-title");
       addText(box,"div",ev.starts_at?new Date(ev.starts_at).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:ev.timezone||undefined}):"Date/time not provided","map-popup-meta");
-      addText(box,"div",(ev.city||"")+", "+stateName(ev.state_code),"map-popup-meta");
+      addText(box,"div",(ev.city||"")+(ev.city?", ":"")+stateName(ev.state_code),"map-popup-meta");
       addText(box,"div","✓ Verified public event","map-popup-verified");
       if(ev.source_url){const link=addText(box,"a","Open original source","map-popup-link");link.href=ev.source_url;link.target="_blank";link.rel="noopener noreferrer";}
-      shell.appendChild(box);shell.hidden=false;
-      const stage=document.getElementById("map-stage"),rect=stage.getBoundingClientRect();
-      const left=Math.max(12,Math.min(rect.width- Math.min(300,rect.width-24)-12,point.x-145));
-      const top=Math.max(12,Math.min(rect.height-190,point.y-205));
-      box.style.left=left+"px";box.style.top=top+"px";
+      return box;
     }
     function renderMapMarkers(){
-      if(!mapLayer||!mapProjection)return;
-      mapLayer.selectAll(".event-marker-layer").remove();
-      const positioned=mapEvents.map(ev=>({ev,point:mapEventCoordinates(ev)})).filter(item=>item.point);
-      const groups=[];
-      positioned.forEach(item=>{
-        let group=groups.find(g=>Math.hypot(g.x-item.point.x,g.y-item.point.y)<34);
-        if(!group){group={x:item.point.x,y:item.point.y,items:[]};groups.push(group);}
-        group.items.push(item);
+      if(!leafletMap||!eventClusterLayer)return;
+      eventClusterLayer.clearLayers();
+      const icon=eventPinIcon();
+      mapEvents.forEach(ev=>{
+        const lat=Number(ev.latitude),lon=Number(ev.longitude);
+        if(ev.latitude===null||ev.longitude===null||ev.latitude===""||ev.longitude===""||!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180)return;
+        const marker=L.marker([lat,lon],{icon,title:ev.title,alt:ev.title});
+        marker.bindPopup(eventPopupContent(ev),{maxWidth:290,autoPan:true,closeButton:true});
+        eventClusterLayer.addLayer(marker);
       });
-      const markers=mapLayer.append("g").attr("class","event-marker-layer");
-      const groupsSel=markers.selectAll("g.event-marker-group").data(groups).join("g").attr("class","event-marker-group")
-        .attr("transform",d=>"translate("+d.x+","+d.y+")").attr("tabindex",0).attr("role","button")
-        .attr("aria-label",d=>d.items.length===1?d.items[0].ev.title:d.items.length+" verified events");
-      groupsSel.append("path").attr("class","event-pin-shape").attr("d","M0,-18 C-11,-18 -18,-10 -18,0 C-18,12 0,29 0,29 C0,29 18,12 18,0 C18,-10 11,-18 0,-18 Z");
-      groupsSel.append("circle").attr("class","event-pin-dot").attr("cy","0").attr("r","5");
-      groupsSel.filter(d=>d.items.length>1).append("text").attr("class","event-cluster-count").attr("y","-27").text(d=>d.items.length);
-      groupsSel.on("click",function(event,d){event.stopPropagation();const point={x:d.x*mapZoom+mapPan.x,y:d.y*mapZoom+mapPan.y};if(d.items.length===1){showMapPopup(d.items[0].ev,point);}else{const list=d.items.map(item=>item.ev);showClusterPopup(list,point);}})
-        .on("keydown",function(event,d){if(event.key==="Enter"||event.key===" "){event.preventDefault();const point={x:d.x*mapZoom+mapPan.x,y:d.y*mapZoom+mapPan.y};if(d.items.length===1)showMapPopup(d.items[0].ev,point);else showClusterPopup(d.items.map(item=>item.ev),point);}});
     }
-    const mapStageElement=document.getElementById("map-stage");
-    function showClusterPopup(events,point){
-      const shell=document.getElementById("map-popup-shell");if(!shell)return;shell.replaceChildren();const box=document.createElement("div");box.className="map-popup-card map-cluster-popup";
-      const close=document.createElement("button");close.type="button";close.className="map-popup-close";close.textContent="×";close.setAttribute("aria-label","Close event list");close.addEventListener("click",closeMapPopup);box.appendChild(close);
-      addText(box,"strong",events.length+" verified public events","map-popup-title");
-      events.forEach(ev=>{const item=document.createElement("button");item.type="button";item.className="map-cluster-item";item.textContent=ev.title+" · "+(ev.city||"")+", "+stateName(ev.state_code);item.addEventListener("click",()=>showMapPopup(ev,point));box.appendChild(item);});
-      shell.appendChild(box);shell.hidden=false;const rect=mapStageElement.getBoundingClientRect();box.style.left=Math.max(10,Math.min(rect.width-310,point.x-145))+"px";box.style.top=Math.max(10,Math.min(rect.height-230,point.y-210))+"px";
-    }
-    function updateMapTransform(){if(mapLayer)mapLayer.attr("transform","translate("+mapPan.x+","+mapPan.y+") scale("+mapZoom+")");}
     function selectMapState(feature){
-      const props=feature.properties||{},code=props.STATE_ABBR||props.STUSPS||"";
-      if(code)selectState(code);
-      mapLayer?.selectAll(".state-shape").classed("is-selected",d=>(d.properties.STATE_ABBR||d.properties.STUSPS)===code);
-    }
-    async function loadD3Geo(){
-      if(window.d3?.geoAlbersUsa&&window.d3?.select)return;
-      await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js";script.async=true;script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error("The vector map library could not load."));};document.head.appendChild(script);});
-      if(!window.d3?.geoAlbersUsa||!window.d3?.select)throw new Error("The vector map library is unavailable.");
+      const props=feature.properties||{};
+      const code=props.STATE_ABBR||props.STUSPS||props.STUSAB||"";
+      if(code){
+        if(leafletMap&&stateGeoLayer){
+          const layer=stateGeoLayer.getLayers().find(item=>(item.feature?.properties?.STATE_ABBR||item.feature?.properties?.STUSPS||item.feature?.properties?.STUSAB)===code);
+          if(layer)leafletMap.fitBounds(layer.getBounds(),{padding:[24,24],maxZoom:7});
+        }
+        selectState(code);
+      }
     }
     async function loadUsMap(){
       const canvas=document.getElementById("usa-map-canvas");if(!canvas||!mapStatus)return;
       try{
-        await loadD3Geo();
+        await ensureLeaflet();
         const response=await fetch("/api/map-states",{headers:{"accept":"application/geo+json, application/json"}});
         if(!response.ok)throw new Error("State boundary service returned HTTP "+response.status+".");
         const geo=await response.json();
         if(!geo||geo.type!=="FeatureCollection"||!Array.isArray(geo.features)||geo.features.length!==50)throw new Error("The state boundary service did not return all 50 states.");
         mapFeatures=geo.features;
         canvas.replaceChildren();closeMapPopup();
-        const width=Math.max(320,canvas.clientWidth||900),height=Math.max(360,canvas.clientHeight||500);
-        mapProjection=d3.geoAlbersUsa().fitExtent([[22,18],[width-22,height-18]],geo);
-        mapPath=d3.geoPath(mapProjection);
-        mapSvg=d3.select(canvas).append("svg").attr("viewBox","0 0 "+width+" "+height).attr("role","img").attr("aria-label","Map of all 50 U.S. states. Select a state to see verified events.");
-        mapLayer=mapSvg.append("g").attr("class","map-vector-layer");
-        mapLayer.selectAll("path.state-shape").data(geo.features).join("path").attr("class","state-shape")
-          .attr("d",mapPath).attr("tabindex",0).attr("role","button")
-          .attr("aria-label",d=>(d.properties.STATE_NAME||d.properties.NAME||d.properties.BASENAME||"U.S. state")+" — select state")
-          .on("click",(event,d)=>selectMapState(d))
-          .on("keydown",(event,d)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectMapState(d);}});
-        mapZoom=1;mapPan={x:0,y:0};updateMapTransform();
-        const controls=document.createElement("div");controls.className="vector-map-controls";
-        [["＋","Zoom in"],["−","Zoom out"],["↺","Reset map view"]].forEach(([label,title],index)=>{const button=document.createElement("button");button.type="button";button.textContent=label;button.title=title;button.setAttribute("aria-label",title);button.addEventListener("click",()=>{if(index===2){mapZoom=1;mapPan={x:0,y:0};}else{const next=Math.max(1,Math.min(5,mapZoom*(index===0?1.35:1/1.35)));const rect=mapStageElement.getBoundingClientRect(),cx=rect.width/2,cy=rect.height/2,ratio=next/mapZoom;mapPan={x:cx-(cx-mapPan.x)*ratio,y:cy-(cy-mapPan.y)*ratio};mapZoom=next;}updateMapTransform();});controls.appendChild(button);});
-        canvas.appendChild(controls);
-        mapSvg.on("click",closeMapPopup);
-        let dragStart=null;
-        mapSvg.on("pointerdown",(event)=>{if(event.target.closest(".event-marker-group"))return;dragStart={x:event.clientX,y:event.clientY,pan:{...mapPan}};mapSvg.node().setPointerCapture?.(event.pointerId);});
-        mapSvg.on("pointermove",(event)=>{if(!dragStart)return;mapPan={x:dragStart.pan.x+(event.clientX-dragStart.x),y:dragStart.pan.y+(event.clientY-dragStart.y)};updateMapTransform();});
-        mapSvg.on("pointerup pointercancel",()=>{dragStart=null;});
+        leafletMap=L.map(canvas,{zoomControl:false,scrollWheelZoom:true,minZoom:3,maxZoom:18,maxBounds:[[-5,-180],[75,-45]],maxBoundsViscosity:.72,preferCanvas:true});
+        leafletMap.fitBounds([[24.5,-125],[49.5,-66.5]],{padding:[12,12]});
+        L.control.zoom({position:"topleft"}).addTo(leafletMap);
+        const ResetControl=L.Control.extend({options:{position:"topleft"},onAdd:function(){
+          const button=L.DomUtil.create("button","leaflet-bar leaflet-control leaflet-control-reset");button.type="button";button.title="Reset to the contiguous United States";button.setAttribute("aria-label","Reset map view");button.innerHTML="↺";
+          L.DomEvent.disableClickPropagation(button);L.DomEvent.on(button,"click",()=>leafletMap.fitBounds([[24.5,-125],[49.5,-66.5]],{padding:[12,12]}));return button;
+        }});
+        leafletMap.addControl(new ResetControl());
+        const cartoUrl="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+        baseTileLayer=L.tileLayer(cartoUrl,{subdomains:"abcd",maxZoom:20,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'});
+        baseTileLayer.addTo(leafletMap);
+        baseTileLayer.on("tileerror",()=>{
+          if(tileFallbackUsed)return;tileFallbackUsed=true;
+          if(leafletMap.hasLayer(baseTileLayer))leafletMap.removeLayer(baseTileLayer);
+          baseTileLayer=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});
+          baseTileLayer.addTo(leafletMap);
+        });
+        stateGeoLayer=L.geoJSON(geo,{style:()=>({color:"#ffffff",weight:1.15,opacity:.95,fillColor:"#dce7f1",fillOpacity:.12}),onEachFeature:(feature,layer)=>{
+          const props=feature.properties||{},name=props.STATE_NAME||props.NAME||props.BASENAME||"U.S. state";
+          layer.bindTooltip(name,{sticky:true,direction:"auto"});
+          layer.on("click",()=>selectMapState(feature));
+          layer.on("mouseover",()=>layer.setStyle({fillColor:"#ef9aa0",fillOpacity:.42,weight:1.8}));
+          layer.on("mouseout",()=>stateGeoLayer.resetStyle(layer));
+        }}).addTo(leafletMap);
+        eventClusterLayer=L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,zoomToBoundsOnClick:true,disableClusteringAtZoom:9,maxClusterRadius:48,iconCreateFunction:cluster=>{
+          const count=cluster.getChildCount();const size=count<10?"small":count<50?"medium":"large";
+          return L.divIcon({html:'<span>'+count+'</span>',className:"marker-cluster marker-cluster-"+size,iconSize:L.point(42,42)});
+        }});
+        leafletMap.addLayer(eventClusterLayer);
         renderMapMarkers();
         mapStatus.hidden=true;
-        const resizeMap=()=>{if(!canvas.isConnected||!mapSvg)return;const w=Math.max(320,canvas.clientWidth||900),h=Math.max(360,canvas.clientHeight||500);mapSvg.attr("viewBox","0 0 "+w+" "+h);mapProjection=d3.geoAlbersUsa().fitExtent([[22,18],[w-22,h-18]],{type:"FeatureCollection",features:mapFeatures});mapPath=d3.geoPath(mapProjection);mapLayer.selectAll("path.state-shape").attr("d",mapPath);renderMapMarkers();};
-        if(window._noKingsMapResize)window.removeEventListener("resize",window._noKingsMapResize);
-        window._noKingsMapResize=resizeMap;window.addEventListener("resize",resizeMap,{passive:true});
-        requestAnimationFrame(resizeMap);
+        requestAnimationFrame(()=>leafletMap?.invalidateSize());
+        if(window._noKingsLeafletResize)window.removeEventListener("resize",window._noKingsLeafletResize);
+        window._noKingsLeafletResize=()=>{if(leafletMap)leafletMap.invalidateSize({pan:false});};
+        window.addEventListener("resize",window._noKingsLeafletResize,{passive:true});
+        leafletMap.on("load",()=>leafletMap.invalidateSize());
       }catch(error){
-        console.error("Interactive U.S. vector map failed:",error);
-        canvas.replaceChildren();
-        mapStatus.hidden=false;
-        mapStatus.textContent="The state map could not load right now. Use the state selector and verified event list below.";
+        console.error("Interactive U.S. map failed:",error);
+        canvas.replaceChildren();mapStatus.hidden=false;
+        mapStatus.textContent="The interactive map is temporarily unavailable. Use the state selector and verified event list below.";
       }
     }
     async function searchPlace(query){
