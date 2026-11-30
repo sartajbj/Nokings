@@ -182,6 +182,16 @@
     @media(max-width:760px){#usa-map-canvas,#usa-map-canvas .leaflet-container{min-height:480px!important}}
     @media(max-width:420px){#usa-map-canvas,#usa-map-canvas .leaflet-container{min-height:440px!important}}
 
+
+    /* Final map layout: keep the map canvas clear and the legend readable on phones. */
+    .map-stage{height:clamp(420px,52vw,620px)!important;min-height:420px!important;background:#edf3f8!important;isolation:isolate}
+    .map-stage #usa-map-canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;z-index:1!important}
+    .map-stage .leaflet-container{height:100%!important;width:100%!important;background:#edf3f8!important}
+    .map-stage .leaflet-pane{z-index:2}
+    .map-stage .leaflet-top,.map-stage .leaflet-bottom{z-index:600}
+    .map-stage .map-legend{position:absolute!important;left:12px!important;bottom:12px!important;z-index:650!important;margin:0!important;white-space:normal!important;max-width:calc(100% - 24px)!important;line-height:1.35!important}
+    .map-status:not([hidden]){display:block!important;margin:12px 0 0!important;max-width:100%!important;border:1px solid #dce3eb;border-radius:12px;background:#f7f9fc}
+    @media(max-width:520px){.map-stage{height:460px!important;min-height:460px!important}.map-stage .map-legend{left:8px!important;bottom:8px!important;font-size:10px!important;gap:5px!important;padding:7px 9px!important}}
 </style>
 </head>
 <body id="top">
@@ -401,21 +411,33 @@
         mapFeatures=geo.features;canvas.replaceChildren();
         mapLibre=L.map(canvas,{zoomControl:false,scrollWheelZoom:true,doubleClickZoom:true,touchZoom:true,dragging:true,preferCanvas:true,worldCopyJump:false,keyboard:true}).setView([38,-96],4);
         L.control.zoom({position:"topleft"}).addTo(mapLibre);
-        const streetTiles=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
-          subdomains:"abc",minZoom:3,maxZoom:19,crossOrigin:true,
-          attribution:"© OpenStreetMap contributors",keepBuffer:3,updateWhenIdle:true
+        // Use a labelled street basemap with a second independent provider as fallback.
+        let activeTiles=null, fallbackStarted=false, fallbackErrors=0;
+        const showTileNotice=message=>{mapStatus.hidden=false;mapStatus.textContent=message;};
+        const useFallbackTiles=()=>{
+          if(fallbackStarted)return;
+          fallbackStarted=true;
+          if(activeTiles)mapLibre.removeLayer(activeTiles);
+          activeTiles=L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{
+            subdomains:"abcd",minZoom:3,maxZoom:20,crossOrigin:true,
+            attribution:"© OpenStreetMap contributors © CARTO",keepBuffer:3,updateWhenIdle:true
+          }).addTo(mapLibre);
+          activeTiles.on("tileerror",()=>{
+            fallbackErrors++;
+            if(fallbackErrors>=4)showTileNotice("Street-map tiles are blocked by the network or browser. State boundaries and verified event listings are still available.");
+          });
+          activeTiles.on("tileload",()=>{mapStatus.hidden=true;});
+        };
+        activeTiles=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{
+          minZoom:3,maxZoom:19,crossOrigin:true,
+          attribution:"Tiles © Esri — Sources: Esri, HERE, Garmin, USGS and contributors",keepBuffer:3,updateWhenIdle:true
         }).addTo(mapLibre);
-        let tileErrors=0;
-        streetTiles.on("tileerror",()=>{
-          tileErrors++;
-          if(tileErrors>=4){
-            mapStatus.hidden=false;
-            mapStatus.textContent="Some street-map tiles could not load. Check your connection or refresh; state selection and verified event listings remain available.";
-          }
+        let primaryErrors=0;
+        activeTiles.on("tileerror",()=>{
+          primaryErrors++;
+          if(primaryErrors>=4)useFallbackTiles();
         });
-        streetTiles.on("tileload",()=>{
-          if(tileErrors<4)mapStatus.hidden=true;
-        });
+        activeTiles.on("tileload",()=>{if(!fallbackStarted)mapStatus.hidden=true;});
         stateLayer=L.geoJSON(geo,{style:feature=>({
           color:"#ffffff",weight:1.5,opacity:1,
           fillColor:feature.properties.STATE_ABBR===mapEventFilterState?"#d62839":"#ffffff",
