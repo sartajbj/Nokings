@@ -86,16 +86,20 @@ test("map boundary API fails closed when fewer than 50 states are returned",asyn
   }finally{globalThis.fetch=originalFetch;}
 });
 
-test("submission config exposes only the public Turnstile site key",async()=>{
+test("submission config stays closed unless both Turnstile keys exist",async()=>{
   const {onRequestGet}=await import("../functions/api/submission-config.js");
-  const response=await onRequestGet({env:{TURNSTILE_SITE_KEY:"public-site-key"}});
+  const missingSecret=await onRequestGet({env:{TURNSTILE_SITE_KEY:"public-site-key"}});
+  const closed=await missingSecret.json();
+  assert.equal(closed.enabled,false);
+  assert.equal(closed.sitekey,null);
+
+  const response=await onRequestGet({env:{TURNSTILE_SITE_KEY:"public-site-key",TURNSTILE_SECRET:"private-secret"}});
   const body=await response.json();
   assert.equal(response.status,200);
   assert.equal(body.enabled,true);
   assert.equal(body.sitekey,"public-site-key");
-  assert.equal(JSON.stringify(body).includes("SECRET"),false);
+  assert.equal(JSON.stringify(body).includes("private-secret"),false);
 });
-
 test("submission rejects a Turnstile token with the wrong action or hostname",async()=>{
   const originalFetch=globalThis.fetch;
   globalThis.fetch=async()=>new Response(JSON.stringify({success:true,action:"login",hostname:"wrong.example"}),{status:200});
