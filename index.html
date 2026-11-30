@@ -64,6 +64,16 @@
     .map-popup-shell[hidden]{display:none}
     .map-popup-card{position:absolute;width:min(290px,calc(100% - 24px));padding:17px 42px 16px 17px;background:#fff;border:1px solid #dce3eb;border-radius:14px;box-shadow:0 12px 34px rgba(16,29,53,.22);pointer-events:auto}
 
+
+    .leaflet-container{width:100%;height:100%;min-height:360px;background:#e8f0f7;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+    .leaflet-actions{position:absolute;z-index:700;top:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 65px)}
+    .nk-leaflet-pin{display:block;position:relative;width:28px;height:28px;border:3px solid #fff;border-radius:50% 50% 50% 0;background:#101d35;transform:rotate(-45deg);box-shadow:0 1px 5px #17243b99}
+    .nk-leaflet-pin i{position:absolute;width:8px;height:8px;border-radius:50%;background:#fff;top:7px;left:7px}
+    .nk-leaflet-pin.selected{background:#d62839}
+    .nk-state-label{background:rgba(255,255,255,.82)!important;border:0!important;box-shadow:0 1px 3px #23344a55!important;border-radius:4px!important;color:#26364d!important;font-size:10px!important;font-weight:800!important;padding:2px 4px!important}
+    .nk-state-label:before{display:none!important}
+    @media(max-width:520px){.leaflet-actions{top:auto;bottom:12px;right:10px}.map-action{height:40px;min-width:40px}}
+
     .map-legend{position:absolute;z-index:4;left:12px;bottom:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;max-width:calc(100% - 24px);padding:7px 10px;border:1px solid #d8e0e9;border-radius:10px;background:rgba(255,255,255,.96);box-shadow:0 2px 9px rgba(16,29,53,.13);font-size:10px;color:#34445b}
     .map-legend-pin,.map-legend-selected{display:inline-block;width:11px;height:11px;border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#101d35;box-shadow:0 0 0 1px #647187}
     .map-legend-selected{background:#d62839}
@@ -231,7 +241,7 @@
       }},
       layers:[{id:"esri-streets-raster",type:"raster",source:"esri-streets",minzoom:0,maxzoom:19}]
     };
-    const CONTIGUOUS_BOUNDS=[[-125,24.5],[-66.5,49.5]];
+    
     function addText(parent,tag,value,className){const el=document.createElement(tag);el.textContent=value||"";if(className)el.className=className;parent.appendChild(el);return el;}
     function showEmpty(text){results.replaceChildren();const box=document.createElement("div");box.className="card eventempty";addText(box,"div","⌕","emptyicon");addText(box,"h3",text);addText(box,"p","No event is displayed unless it has a traceable public source and a verified status.");addText(box,"span","No unverified dates displayed","pill");results.appendChild(box);}
     async function loadEvents(filters={}){
@@ -272,59 +282,69 @@
       const stateStatus=document.getElementById("state-status");if(stateStatus)stateStatus.textContent="Verified directory";
       const stateDetail=document.getElementById("state-detail");if(stateDetail)stateDetail.textContent="Only records checked and approved by an editor can appear.";
       const stateLink=document.getElementById("state-page-link");if(stateLink){stateLink.href="/state/"+code+"/";stateLink.textContent="Open "+state[0]+" event page →";}
-      if(mapLibre&&mapLibre.getLayer("state-fill"))mapLibre.setPaintProperty("state-fill","fill-color",["case",["==",["get","STATE_ABBR"],code],"#d62839","#dce7f1"]);
+      if(stateLayer)stateLayer.setStyle(feature=>({color:"#ffffff",weight:1.4,opacity:.95,fillColor:feature.properties.STATE_ABBR===code?"#d62839":"#dce7f1",fillOpacity:.12}));
       loadEvents({state:code,...(cityFilter?{city:cityFilter}:{})});
       document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});
     }
     states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});
-    stateSelect.addEventListener("change",()=>{if(!stateSelect.value){mapEventFilterState="";loadEvents();if(mapLibre){mapLibre.setPaintProperty("state-fill","fill-color","#dce7f1");mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:500});}return;}selectState(stateSelect.value);});
-    function loadMapLibreAssets(){
-      return new Promise((resolve,reject)=>{
-        if(window.maplibregl){resolve();return;}
-        const base="https://unpkg.com/maplibre-gl@5.6.1/dist/";
-        let cssReady=!!document.querySelector('link[data-maplibre-css][data-loaded="true"]');
-        let jsReady=false,settled=false;
-        const finish=()=>{if(settled)return;if(jsReady&&cssReady){settled=true;resolve();}};
-        let link=document.querySelector('link[data-maplibre-css]');
-        if(!link){link=document.createElement("link");link.rel="stylesheet";link.href=base+"maplibre-gl.css";link.dataset.maplibreCss="1";document.head.appendChild(link);}
-        if(!cssReady){link.addEventListener("load",()=>{link.dataset.loaded="true";cssReady=true;finish();},{once:true});link.addEventListener("error",()=>reject(new Error("MapLibre stylesheet could not load.")),{once:true});}
-        const script=document.createElement("script");script.src=base+"maplibre-gl.js";script.async=true;
-        script.onload=()=>{jsReady=!!window.maplibregl;if(!jsReady)reject(new Error("MapLibre did not initialize."));else finish();};
-        script.onerror=()=>reject(new Error("MapLibre library could not load."));document.head.appendChild(script);
-        setTimeout(()=>{if(!settled)reject(new Error("MapLibre assets timed out."));},15000);
+    stateSelect.addEventListener("change",()=>{if(!stateSelect.value){mapEventFilterState="";loadEvents();if(mapLibre){if(stateLayer)stateLayer.setStyle({color:"#ffffff",weight:1.4,opacity:.95,fillColor:"#dce7f1",fillOpacity:.12});mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:[24,24]});}return;}selectState(stateSelect.value);});
+    async function loadLeafletAssets(){
+      const addStyle=(href,key)=>new Promise((resolve,reject)=>{
+        if(document.querySelector('link[data-map-style="'+key+'"]')){resolve();return;}
+        const link=document.createElement("link");link.rel="stylesheet";link.href=href;link.dataset.mapStyle=key;
+        link.onload=resolve;link.onerror=()=>reject(new Error("Map stylesheet failed: "+key));document.head.appendChild(link);
       });
+      const addScript=src=>new Promise((resolve,reject)=>{
+        const script=document.createElement("script");script.src=src;script.async=false;
+        script.onload=resolve;script.onerror=()=>reject(new Error("Map script failed: "+src));document.head.appendChild(script);
+      });
+      await Promise.all([
+        addStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","leaflet"),
+        addStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css","cluster"),
+        addStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css","cluster-default")
+      ]);
+      if(!window.L)await addScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js");
+      if(!L.markerClusterGroup)await addScript("https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js");
+      if(!window.L||!L.markerClusterGroup)throw new Error("Leaflet marker clustering did not initialize.");
     }
+    const CONTIGUOUS_BOUNDS=[ [24.5,-125], [49.5,-66.5] ];
+    let eventMarkerLayer=null,stateLayer=null;
     function eventGeoJSON(){
-      return {type:"FeatureCollection",features:mapEvents.filter(ev=>{
+      return mapEvents.filter(ev=>{
         const lat=Number(ev.latitude),lng=Number(ev.longitude);
         return ev.latitude!==null&&ev.longitude!==null&&ev.latitude!==""&&ev.longitude!==""&&Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
-      }).map(ev=>({type:"Feature",geometry:{type:"Point",coordinates:[Number(ev.longitude),Number(ev.latitude)]},properties:{
-        id:String(ev.id),title:String(ev.title||""),city:String(ev.city||""),state_code:String(ev.state_code||""),starts_at:String(ev.starts_at||""),timezone:String(ev.timezone||"UTC"),source_url:String(ev.source_url||""),last_checked_at:String(ev.last_checked_at||ev.updated_at||""),status:String(ev.status||"verified"),venue_name:String(ev.venue_name||""),selected:String(ev.id)===String(selectedMapEventId)
-      }}))};
+      });
     }
-    function renderMapLibreMarkers(){
-      if(!mapLibre||!mapLibre.isStyleLoaded())return;
-      const source=mapLibre.getSource("public-events");
-      if(source)source.setData(eventGeoJSON());
-      if(mapEventFilterState&&mapLibre.getLayer("state-fill"))mapLibre.setPaintProperty("state-fill","fill-color",["case",["==",["get","STATE_ABBR"],mapEventFilterState],"#d62839","#dce7f1"]);
-    }
-    function eventPopupNode(p){
+    function eventPopupNode(ev){
       const box=document.createElement("div");
-      addText(box,"strong",p.title,"map-popup-title");
-      const date=p.starts_at?new Date(p.starts_at).toLocaleString("en-US",{weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:p.timezone||"UTC"}):"Date/time not provided";
+      addText(box,"strong",ev.title,"map-popup-title");
+      const date=ev.starts_at?new Date(ev.starts_at).toLocaleString("en-US",{weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:ev.timezone||"UTC"}):"Date/time not provided";
       addText(box,"div",date,"map-popup-date");
-      addText(box,"div",[p.city,p.state_code,p.venue_name].filter(Boolean).join(" · "),"map-popup-meta");
-      const checked=p.last_checked_at?new Date(p.last_checked_at).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"}):"";
-      addText(box,"div","✓ Verified"+(checked?" · checked "+checked:""),"map-popup-verified");
-      if(p.source_url){const link=addText(box,"a","Open original source","map-popup-link");link.href=p.source_url;link.target="_blank";link.rel="noopener noreferrer";}
+      addText(box,"div",[ev.city,ev.state_code,ev.venue_name].filter(Boolean).join(" · "),"map-popup-meta");
+      addText(box,"div","✓ Verified"+(ev.last_checked_at?" · checked "+new Date(ev.last_checked_at).toLocaleDateString("en-US"):""),"map-popup-verified");
+      if(ev.source_url){const link=addText(box,"a","Open original source","map-popup-link");link.href=ev.source_url;link.target="_blank";link.rel="noopener noreferrer";}
       return box;
     }
+    function makeEventIcon(selected=false){
+      return L.divIcon({className:"",html:'<span class="nk-leaflet-pin '+(selected?'selected':'')+'"><i></i></span>',iconSize:[34,42],iconAnchor:[17,40],popupAnchor:[0,-36]});
+    }
+    function renderMapLibreMarkers(){
+      if(!mapLibre||!eventMarkerLayer)return;
+      eventMarkerLayer.clearLayers();
+      eventGeoJSON().forEach(ev=>{
+        const marker=L.marker([Number(ev.latitude),Number(ev.longitude)],{icon:makeEventIcon(String(ev.id)===String(selectedMapEventId))});
+        marker.bindPopup(eventPopupNode(ev),{maxWidth:320});
+        eventMarkerLayer.addLayer(marker);
+      });
+    }
     function focusMapEvent(id){
-      if(!mapLibre)return;const ev=mapEvents.find(item=>String(item.id)===String(id));if(!ev||ev.latitude==null||ev.longitude==null)return;
+      if(!mapLibre)return;
+      const ev=mapEvents.find(item=>String(item.id)===String(id));
+      if(!ev||ev.latitude==null||ev.longitude==null)return;
       selectedMapEventId=String(ev.id);renderMapLibreMarkers();
-      mapLibre.flyTo({center:[Number(ev.longitude),Number(ev.latitude)],zoom:12,duration:850});
-      const open=()=>{const features=mapLibre.queryRenderedFeatures({layers:["event-points"]}).filter(f=>String(f.properties.id)===String(id));if(features[0])new maplibregl.Popup({closeButton:true,maxWidth:"320px"}).setLngLat(features[0].geometry.coordinates).setDOMContent(eventPopupNode(features[0].properties)).addTo(mapLibre);};
-      mapLibre.once("idle",open);
+      const latlng=[Number(ev.latitude),Number(ev.longitude)];
+      mapLibre.setView(latlng,12,{animate:true});
+      setTimeout(()=>{eventMarkerLayer.eachLayer(marker=>{if(marker.getLatLng().equals(L.latLng(latlng)))marker.openPopup();});},350);
     }
     function addMapAction(label,text,handler){
       const button=document.createElement("button");button.type="button";button.className="map-action";button.textContent=text;button.setAttribute("aria-label",label);button.title=label;button.addEventListener("click",handler);return button;
@@ -332,76 +352,40 @@
     async function loadUsMap(){
       const canvas=document.getElementById("usa-map-canvas");if(!canvas||!mapStatus)return;
       try{
-        await loadMapLibreAssets();
+        await loadLeafletAssets();
         const response=await fetch("/api/map-states",{headers:{"accept":"application/geo+json, application/json"}});
         if(!response.ok)throw new Error("State boundary service returned HTTP "+response.status+".");
         const geo=await response.json();
         if(!geo||geo.type!=="FeatureCollection"||!Array.isArray(geo.features)||geo.features.length!==50)throw new Error("State boundary service did not return all 50 states.");
-        mapFeatures=geo.features;
-        canvas.replaceChildren();
-        mapLibre=new maplibregl.Map({container:canvas,style:MAP_STYLE,center:[-96,38],zoom:3.2,minZoom:2,maxZoom:18,attributionControl:false,dragRotate:false,pitchWithRotate:false,renderWorldCopies:false,cooperativeGestures:true});
-        mapLibre.addControl(new maplibregl.NavigationControl({showCompass:false,visualizePitch:false}),"top-left");
-        mapLibre.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:"Esri · HERE · Garmin · USGS · GIS User Community"}),"bottom-right");
-        const actions=document.createElement("div");actions.className="maplibre-actions";
+        mapFeatures=geo.features;canvas.replaceChildren();
+        mapLibre=L.map(canvas,{zoomControl:false,scrollWheelZoom:false,preferCanvas:true,worldCopyJump:false}).setView([38,-96],4);
+        L.control.zoom({position:"topleft"}).addTo(mapLibre);
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{
+          maxZoom:19,attribution:"Tiles © Esri — HERE, Garmin, USGS, Intermap, NRCAN, Esri Japan, METI, Esri China (Hong Kong), and the GIS User Community"
+        }).addTo(mapLibre);
+        stateLayer=L.geoJSON(geo,{style:feature=>({color:"#ffffff",weight:1.4,opacity:.95,fillColor:feature.properties.STATE_ABBR===mapEventFilterState?"#d62839":"#dce7f1",fillOpacity:.12}),onEachFeature:(feature,layer)=>{
+          const code=feature.properties.STATE_ABBR||feature.properties.STUSPS||"";
+          const name=feature.properties.NAME||feature.properties.STATE_NAME||code;
+          layer.bindTooltip(code,{permanent:true,direction:"center",className:"nk-state-label",opacity:.95});
+          layer.on("click",()=>{if(code)selectState(code);});
+        }}).addTo(mapLibre);
+        eventMarkerLayer=L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,removeOutsideVisibleBounds:true});
+        mapLibre.addLayer(eventMarkerLayer);
+        renderMapLibreMarkers();
+        const actions=document.createElement("div");actions.className="leaflet-actions";
         actions.append(
-          addMapAction("Reset to contiguous United States","⌂",()=>mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:500})),
-          addMapAction("Show Alaska","AK",()=>mapLibre.fitBounds([[-179,51],[-129,72]],{padding:24,duration:650})),
-          addMapAction("Show Hawaii","HI",()=>mapLibre.fitBounds([[-161,18],[-154,23]],{padding:24,duration:650}))
+          addMapAction("Reset to contiguous United States","⌂",()=>mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:[24,24]})),
+          addMapAction("Show Alaska","AK",()=>mapLibre.fitBounds([[51,-179],[72,-129]],{padding:[24,24]})),
+          addMapAction("Show Hawaii","HI",()=>mapLibre.fitBounds([[18,-161],[23,-154]],{padding:[24,24]}))
         );canvas.appendChild(actions);
-        let mapTileErrors=0,mapRendered=false;
-        mapLibre.on("error",event=>{
-          mapTileErrors++;console.warn("MapLibre resource error:",event.error||event);
-          if(!mapRendered&&mapTileErrors>=3){mapStatus.hidden=false;mapStatus.textContent="The street map is having trouble loading map tiles. You can still browse the verified event list and choose a state below."; }
-        });
-        mapLibre.on("load",()=>{
-          mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:0});
-          mapLibre.addSource("us-states",{type:"geojson",data:geo});
-          const makePin=(id,color)=>{const pinCanvas=document.createElement("canvas");pinCanvas.width=40;pinCanvas.height=48;const pinCtx=pinCanvas.getContext("2d");pinCtx.fillStyle=color;pinCtx.strokeStyle="#ffffff";pinCtx.lineWidth=3;pinCtx.beginPath();pinCtx.moveTo(20,45);pinCtx.bezierCurveTo(17,39,3,26,3,17);pinCtx.arc(20,17,17,Math.PI,0,true);pinCtx.bezierCurveTo(37,26,23,39,20,45);pinCtx.closePath();pinCtx.fill();pinCtx.stroke();pinCtx.fillStyle="#ffffff";pinCtx.beginPath();pinCtx.arc(20,17,5.5,0,Math.PI*2);pinCtx.fill();mapLibre.addImage(id,pinCanvas,{pixelRatio:2});};makePin("no-kings-event-pin","#101d35");makePin("no-kings-selected-pin","#d62839");
-          mapLibre.addLayer({id:"state-fill",type:"fill",source:"us-states",paint:{"fill-color":"#dce7f1","fill-opacity":0.14}});
-          mapLibre.addLayer({id:"state-outline",type:"line",source:"us-states",paint:{"line-color":"#ffffff","line-width":1.2,"line-opacity":0.95}});
-          mapLibre.addLayer({id:"state-labels",type:"symbol",source:"us-states",layout:{"text-field":["get","STATE_ABBR"],"text-font":["Open Sans Semibold","Arial Unicode MS Regular"],"text-size":["interpolate",["linear"],["zoom"],2,9,5,13,8,15],"text-allow-overlap":false,"text-ignore-placement":false},paint:{"text-color":"#26364d","text-halo-color":"#ffffff","text-halo-width":1.5,"text-halo-blur":0.3}});
-          mapLibre.addSource("public-events",{type:"geojson",data:eventGeoJSON(),cluster:true,clusterRadius:50,clusterMaxZoom:13});
-          mapLibre.addLayer({id:"event-clusters",type:"circle",source:"public-events",filter:["has","point_count"],paint:{"circle-color":"#101d35","circle-opacity":0.92,"circle-radius":["step",["get","point_count"],19,10,23,50,28],"circle-stroke-color":"#ffffff","circle-stroke-width":3}});
-          mapLibre.addLayer({id:"event-cluster-count",type:"symbol",source:"public-events",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-font":["Open Sans Bold","Arial Unicode MS Bold"],"text-size":12},paint:{"text-color":"#ffffff"}});
-          mapLibre.addLayer({id:"event-points",type:"symbol",source:"public-events",filter:["!",["has","point_count"]],layout:{"icon-image":["case",["==",["get","selected"],true],"no-kings-selected-pin","no-kings-event-pin"],"icon-size":["case",["==",["get","selected"],true],1,0.8],"icon-allow-overlap":true,"icon-anchor":"bottom"},paint:{"icon-color":"#101d35"}});
-          mapLibre.on("click","event-clusters",event=>{
-            const feature=mapLibre.queryRenderedFeatures(event.point,{layers:["event-clusters"]})[0];if(!feature)return;
-            mapLibre.getSource("public-events").getClusterExpansionZoom(feature.properties.cluster_id,(error,zoom)=>{if(!error)mapLibre.easeTo({center:feature.geometry.coordinates,zoom});});
-          });
-          mapLibre.on("click","event-points",event=>{
-            const feature=event.features&&event.features[0];if(!feature)return;
-            selectedMapEventId=String(feature.properties.id);renderMapLibreMarkers();
-            new maplibregl.Popup({closeButton:true,maxWidth:"320px"}).setLngLat(feature.geometry.coordinates).setDOMContent(eventPopupNode(feature.properties)).addTo(mapLibre);
-          });
-          mapLibre.on("click","state-fill",event=>{
-            const props=event.features?.[0]?.properties||{};const code=props.STATE_ABBR||props.STUSPS||props.STUSAB;
-            if(code&&states.some(item=>item[1]===code)){mapLibre.setPaintProperty("state-fill","fill-color",["case",["==",["get","STATE_ABBR"],code],"#d62839","#dce7f1"]);selectState(code);}
-          });
-          ["event-clusters","event-points","state-fill"].forEach(layer=>mapLibre.on("mouseenter",layer,()=>mapLibre.getCanvas().style.cursor="pointer"));
-          ["event-clusters","event-points","state-fill"].forEach(layer=>mapLibre.on("mouseleave",layer,()=>mapLibre.getCanvas().style.cursor=""));
-          renderMapLibreMarkers();
-          mapStatus.hidden=false;mapStatus.textContent="Loading U.S. streets, place labels and state boundaries…";
-          mapLibre.once("idle",()=>{
-            if(mapTileErrors>=3){
-              mapStatus.hidden=false;mapStatus.textContent="The map frame opened, but its street tiles are failing to load. Use the state selector and verified event list while the map service is unavailable.";
-              canvas.classList.add("map-failed");return;
-            }
-            mapRendered=true;mapStatus.hidden=true;canvas.classList.remove("map-failed");
-          });
-          requestAnimationFrame(()=>mapLibre?.resize());
-          if(window._noKingsMapResize)window.removeEventListener("resize",window._noKingsMapResize);
-          window._noKingsMapResize=()=>mapLibre?.resize();window.addEventListener("resize",window._noKingsMapResize,{passive:true});
-        });
-        mapLibre.on("style.load",()=>{if(mapLibre&&mapLibre.isStyleLoaded())renderMapLibreMarkers();});
-        setTimeout(()=>{
-          if(mapRendered)return;
-          mapStatus.hidden=false;
-          mapStatus.textContent="The detailed street map did not finish loading. Try refreshing or use the state selector and verified event list below. Event locations are never guessed.";
-          canvas.classList.add("map-failed");
-        },18000);
+        mapStatus.hidden=true;canvas.classList.remove("map-failed");
+        requestAnimationFrame(()=>mapLibre.invalidateSize());
+        if(window._noKingsMapResize)window.removeEventListener("resize",window._noKingsMapResize);
+        window._noKingsMapResize=()=>mapLibre&&mapLibre.invalidateSize();window.addEventListener("resize",window._noKingsMapResize,{passive:true});
+        mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:[24,24]});
       }catch(error){
-        console.error("Interactive MapLibre map failed:",error);canvas.replaceChildren();canvas.classList.add("map-failed");mapStatus.hidden=false;
-        mapStatus.textContent="The interactive street map is unavailable right now. Use the state selector and verified event list below.";
+        console.error("Interactive Leaflet map failed:",error);canvas.replaceChildren();canvas.classList.add("map-failed");mapStatus.hidden=false;
+        mapStatus.textContent="The map could not load its mapping libraries or street tiles. The verified event list and state selector remain available.";
       }
     }
     async function searchPlace(query){
