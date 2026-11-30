@@ -203,6 +203,9 @@
     .map-stage .leaflet-tooltip-pane,.map-stage .leaflet-popup-pane{z-index:700}
     .map-stage .map-legend{z-index:800!important}
     .map-status:not([hidden]){display:block!important}
+
+    /* Remove the unrelated provider flag badge from the map attribution. */
+    .map-stage .leaflet-attribution-flag{display:none!important;width:0!important;height:0!important}
 </style>
 </head>
 <body id="top">
@@ -429,9 +432,9 @@
           if(fallbackStarted)return;
           fallbackStarted=true;
           if(activeTiles)mapLibre.removeLayer(activeTiles);
-          activeTiles=L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",{
-            subdomains:"abc",minZoom:3,maxZoom:19,crossOrigin:true,
-            attribution:"© OpenStreetMap contributors, tiles © OpenStreetMap France",keepBuffer:3,updateWhenIdle:true
+          activeTiles=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{
+            minZoom:3,maxZoom:19,crossOrigin:true,
+            attribution:"Tiles © Esri and its data providers",keepBuffer:3,updateWhenIdle:true
           }).addTo(mapLibre);
           activeTiles.on("tileerror",()=>{
             fallbackErrors++;
