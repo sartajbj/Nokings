@@ -122,7 +122,7 @@
     <section class="section" id="usa-map">
       <div class="sectionhead"><div><span class="kicker">Explore by location</span><h2>Find events across the United States</h2><p>Select a state on the map or browse the latest verified public listings.</p></div></div>
       <div class="explorer">
-        <div class="card mapcard"><div class="maptoolbar"><strong>Interactive U.S. map</strong><span>Choose a state to explore</span></div><div class="map-stage" id="map-stage"><div id="usa-map-canvas" role="region" aria-label="Interactive vector map of all 50 U.S. states and verified No Kings public events"></div><div class="map-popup-shell" id="map-popup-shell" hidden></div></div><p class="muted map-status" id="map-status" role="status" hidden></p><div class="state-fallback"><label for="state-select">Or choose a state</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>State boundaries: U.S. Census Bureau TIGERweb.</span><span>Alaska &amp; Hawaii included</span></div></div>
+        <div class="card mapcard"><div class="maptoolbar"><strong>Interactive U.S. map</strong><span>Choose a state to explore</span></div><div class="map-stage" id="map-stage"><div id="usa-map-canvas" role="region" aria-label="Interactive street map of the United States with state boundaries and verified public event locations"></div></div><p class="muted map-status" id="map-status" role="status" hidden></p><div class="state-fallback"><label for="state-select">Or choose a state</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>State boundaries: U.S. Census Bureau TIGERweb.</span><span>Alaska &amp; Hawaii included</span></div></div>
         <aside class="card sidepanel" id="find-events" aria-live="polite"><div class="panel-heading"><div><span class="kicker">Upcoming listings</span><h3>Upcoming No Kings protests</h3></div><a href="/archive/">Past events →</a></div><p>Public events with a traceable source and verified status.</p><div id="event-results" class="event-results"><div class="eventempty"><div class="emptyicon" aria-hidden="true">⌕</div><h3>Loading verified event directory…</h3><p>Only source-checked public listings are displayed.</p></div></div></aside>
       </div>
     </section>
@@ -262,15 +262,30 @@
           L.DomEvent.disableClickPropagation(button);L.DomEvent.on(button,"click",()=>leafletMap.fitBounds([[24.5,-125],[49.5,-66.5]],{padding:[12,12]}));return button;
         }});
         leafletMap.addControl(new ResetControl());
-        const cartoUrl="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
-        baseTileLayer=L.tileLayer(cartoUrl,{subdomains:"abcd",maxZoom:20,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'});
-        baseTileLayer.addTo(leafletMap);
-        baseTileLayer.on("tileerror",()=>{
-          if(tileFallbackUsed)return;tileFallbackUsed=true;
-          if(leafletMap.hasLayer(baseTileLayer))leafletMap.removeLayer(baseTileLayer);
-          baseTileLayer=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});
+        // Use Esri's street basemap first. The previous CARTO layer was returning a
+        // malformed image tile on some connections (the blue/yellow rectangle).
+        const tileProviders=[
+          {url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",options:{maxZoom:19,attribution:'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},
+          {url:"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",options:{subdomains:"abc",maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}}
+        ];
+        let tileProviderIndex=0;
+        const useTileProvider=()=>{
+          if(baseTileLayer&&leafletMap.hasLayer(baseTileLayer))leafletMap.removeLayer(baseTileLayer);
+          const provider=tileProviders[tileProviderIndex];
+          baseTileLayer=L.tileLayer(provider.url,{...provider.options,errorTileUrl:"",keepBuffer:2,updateWhenIdle:true});
+          let errors=0,loaded=0,switched=false;
+          baseTileLayer.on("tileload",()=>{loaded++;});
+          baseTileLayer.on("tileerror",()=>{
+            errors++;
+            // A single missing edge tile should not discard a mostly working basemap.
+            if(!switched&&errors>=3&&loaded===0&&tileProviderIndex<tileProviders.length-1){
+              switched=true;tileProviderIndex++;useTileProvider();
+            }
+          });
           baseTileLayer.addTo(leafletMap);
-        });
+        };
+        tileFallbackUsed=false;
+        useTileProvider();
         stateGeoLayer=L.geoJSON(geo,{style:()=>({color:"#ffffff",weight:1.15,opacity:.95,fillColor:"#dce7f1",fillOpacity:.12}),onEachFeature:(feature,layer)=>{
           const props=feature.properties||{},name=props.STATE_NAME||props.NAME||props.BASENAME||"U.S. state";
           layer.bindTooltip(name,{sticky:true,direction:"auto"});
