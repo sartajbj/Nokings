@@ -219,7 +219,18 @@
     const mapStatus=document.getElementById("map-status"),stateSelect=document.getElementById("state-select"),results=document.getElementById("event-results");
     const stateName=code=>(states.find(s=>s[1]===code)||["",code])[0];
     let mapEvents=[],mapFeatures=[],mapLibre=null,mapEventFilterState="",selectedMapEventId=null;
-    const MAP_STYLE_URL="https://tiles.openfreemap.org/styles/liberty";
+    // Esri World Street Map raster basemap: roads, cities, parks, water and place labels
+    // are pre-rendered into the tiles, so the map does not depend on remote glyph/sprite loading.
+    const MAP_STYLE={
+      version:8,
+      sources:{"esri-streets":{
+        type:"raster",
+        tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"],
+        tileSize:256,
+        attribution:"Sources: Esri, HERE, Garmin, USGS, Intermap, NRCAN, Esri Japan, METI, Esri China (Hong Kong), and the GIS User Community."
+      }},
+      layers:[{id:"esri-streets-raster",type:"raster",source:"esri-streets",minzoom:0,maxzoom:19}]
+    };
     const CONTIGUOUS_BOUNDS=[[-125,24.5],[-66.5,49.5]];
     function addText(parent,tag,value,className){const el=document.createElement(tag);el.textContent=value||"";if(className)el.className=className;parent.appendChild(el);return el;}
     function showEmpty(text){results.replaceChildren();const box=document.createElement("div");box.className="card eventempty";addText(box,"div","⌕","emptyicon");addText(box,"h3",text);addText(box,"p","No event is displayed unless it has a traceable public source and a verified status.");addText(box,"span","No unverified dates displayed","pill");results.appendChild(box);}
@@ -328,9 +339,9 @@
         if(!geo||geo.type!=="FeatureCollection"||!Array.isArray(geo.features)||geo.features.length!==50)throw new Error("State boundary service did not return all 50 states.");
         mapFeatures=geo.features;
         canvas.replaceChildren();
-        mapLibre=new maplibregl.Map({container:canvas,style:MAP_STYLE_URL,center:[-96,38],zoom:3.2,minZoom:2,maxZoom:18,attributionControl:false,dragRotate:false,pitchWithRotate:false,renderWorldCopies:false,cooperativeGestures:true});
+        mapLibre=new maplibregl.Map({container:canvas,style:MAP_STYLE,center:[-96,38],zoom:3.2,minZoom:2,maxZoom:18,attributionControl:false,dragRotate:false,pitchWithRotate:false,renderWorldCopies:false,cooperativeGestures:true});
         mapLibre.addControl(new maplibregl.NavigationControl({showCompass:false,visualizePitch:false}),"top-left");
-        mapLibre.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:"OpenFreeMap · OpenMapTiles · OpenStreetMap contributors"}),"bottom-right");
+        mapLibre.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:"Esri · HERE · Garmin · USGS · GIS User Community"}),"bottom-right");
         const actions=document.createElement("div");actions.className="maplibre-actions";
         actions.append(
           addMapAction("Reset to contiguous United States","⌂",()=>mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:500})),
