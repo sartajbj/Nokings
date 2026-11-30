@@ -141,6 +141,35 @@
     .map-failed{display:grid;place-items:center;background:linear-gradient(135deg,#eef3f8,#e3ebf4)}
     .map-failed:after{content:"Map unavailable · browse verified events below";padding:18px;color:#53627a;text-align:center;font-weight:650}
     @media(max-width:520px){.maplibre-actions{top:auto;bottom:12px;right:10px;flex-wrap:wrap;justify-content:flex-end}.map-action{height:44px;min-width:44px}}
+
+    /* Reference-inspired map-first layout: wide street map with the directory below it. */
+    .explorer{grid-template-columns:minmax(0,1fr)!important;gap:18px}
+    .mapcard{padding:clamp(14px,2vw,24px)!important}
+    .maptoolbar{margin-bottom:14px}
+    .map-stage{height:clamp(500px,68vh,720px)!important;min-height:500px!important;border-radius:16px!important;background:#e8f0f7}
+    .map-stage #usa-map-canvas,.map-stage .leaflet-container{height:100%!important;min-height:500px!important;width:100%!important}
+    .sidepanel{width:100%;min-width:0}
+    .map-legend{position:absolute!important;left:14px!important;bottom:14px!important;z-index:1000!important;margin:0!important;max-width:calc(100% - 28px)!important;background:rgba(255,255,255,.96)!important;backdrop-filter:blur(5px)}
+    .leaflet-actions{z-index:1000}
+    .nk-leaflet-pin{width:29px;height:29px;border-width:3px}
+    .nk-leaflet-pin i{width:8px;height:8px;top:7px;left:7px}
+    .marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background:rgba(16,29,53,.18)!important}
+    .marker-cluster-small div,.marker-cluster-medium div,.marker-cluster-large div{background:#101d35!important;color:#fff!important;border:2px solid #fff!important;font-weight:800!important}
+    @media(max-width:760px){
+      .mapcard{padding:10px!important}
+      .map-stage{height: min(70vh,640px)!important;min-height:460px!important;border-radius:14px!important}
+      .map-stage #usa-map-canvas,.map-stage .leaflet-container{min-height:460px!important}
+      .maptoolbar{align-items:flex-start;flex-direction:column;gap:4px}
+      .maptoolbar strong{font-size:16px}
+      .maptoolbar span{font-size:12px}
+      .sidepanel{padding:16px}
+    }
+    @media(max-width:420px){
+      .map-stage{height:66vh!important;min-height:430px!important}
+      .map-stage #usa-map-canvas,.map-stage .leaflet-container{min-height:430px!important}
+      .map-legend{left:8px!important;bottom:8px!important;gap:6px!important;font-size:10px!important;padding:7px 9px!important}
+    }
+
 </style>
 </head>
 <body id="top">
