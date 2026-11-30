@@ -418,9 +418,9 @@
           if(fallbackStarted)return;
           fallbackStarted=true;
           if(activeTiles)mapLibre.removeLayer(activeTiles);
-          activeTiles=L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{
-            subdomains:"abcd",minZoom:3,maxZoom:20,crossOrigin:true,
-            attribution:"© OpenStreetMap contributors © CARTO",keepBuffer:3,updateWhenIdle:true
+          activeTiles=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{
+            minZoom:3,maxZoom:19,crossOrigin:true,
+            attribution:"Tiles © Esri — Sources: Esri, HERE, Garmin, USGS and contributors",keepBuffer:3,updateWhenIdle:true
           }).addTo(mapLibre);
           activeTiles.on("tileerror",()=>{
             fallbackErrors++;
@@ -428,9 +428,9 @@
           });
           activeTiles.on("tileload",()=>{mapStatus.hidden=true;});
         };
-        activeTiles=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{
-          minZoom:3,maxZoom:19,crossOrigin:true,
-          attribution:"Tiles © Esri — Sources: Esri, HERE, Garmin, USGS and contributors",keepBuffer:3,updateWhenIdle:true
+        activeTiles=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{
+          subdomains:"abcd",minZoom:3,maxZoom:20,crossOrigin:true,
+          attribution:"© OpenStreetMap contributors © CARTO",keepBuffer:3,updateWhenIdle:true
         }).addTo(mapLibre);
         let primaryErrors=0;
         activeTiles.on("tileerror",()=>{
