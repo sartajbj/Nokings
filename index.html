@@ -399,23 +399,34 @@
         const geo=await response.json();
         if(!geo||geo.type!=="FeatureCollection"||!Array.isArray(geo.features)||geo.features.length!==50)throw new Error("State boundary service did not return all 50 states.");
         mapFeatures=geo.features;canvas.replaceChildren();
-        mapLibre=L.map(canvas,{zoomControl:false,scrollWheelZoom:false,preferCanvas:true,worldCopyJump:false}).setView([38,-96],4);
+        mapLibre=L.map(canvas,{zoomControl:false,scrollWheelZoom:true,doubleClickZoom:true,touchZoom:true,dragging:true,preferCanvas:true,worldCopyJump:false,keyboard:true}).setView([38,-96],4);
         L.control.zoom({position:"topleft"}).addTo(mapLibre);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+        const streetTiles=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
           subdomains:"abc",minZoom:3,maxZoom:19,crossOrigin:true,
-          attribution:"© OpenStreetMap contributors"
+          attribution:"© OpenStreetMap contributors",keepBuffer:3,updateWhenIdle:true
         }).addTo(mapLibre);
+        let tileErrors=0;
+        streetTiles.on("tileerror",()=>{
+          tileErrors++;
+          if(tileErrors>=4){
+            mapStatus.hidden=false;
+            mapStatus.textContent="Some street-map tiles could not load. Check your connection or refresh; state selection and verified event listings remain available.";
+          }
+        });
+        streetTiles.on("tileload",()=>{
+          if(tileErrors<4)mapStatus.hidden=true;
+        });
         stateLayer=L.geoJSON(geo,{style:feature=>({
           color:"#ffffff",weight:1.5,opacity:1,
           fillColor:feature.properties.STATE_ABBR===mapEventFilterState?"#d62839":"#ffffff",
-          fillOpacity:0
+          fillOpacity:0.025
         }),onEachFeature:(feature,layer)=>{
           const code=feature.properties.STATE_ABBR||feature.properties.STUSPS||"";
-          layer.bindTooltip(code,{permanent:true,direction:"center",className:"nk-state-label",opacity:.96});
+          layer.bindTooltip(code,{permanent:false,direction:"center",className:"nk-state-label",opacity:.96,interactive:false});
           layer.on("click",()=>{if(code)selectState(code);});
         }}).addTo(mapLibre);
         const refreshStateLabels=()=>{
-          const show=mapLibre.getZoom()>=6.5;
+          const show=mapLibre.getZoom()>=6;
           stateLayer.eachLayer(layer=>{
             if(show){if(!layer.isTooltipOpen())layer.openTooltip();}
             else if(layer.isTooltipOpen())layer.closeTooltip();
@@ -436,7 +447,7 @@
         requestAnimationFrame(()=>mapLibre.invalidateSize());
         if(window._noKingsMapResize)window.removeEventListener("resize",window._noKingsMapResize);
         window._noKingsMapResize=()=>mapLibre&&mapLibre.invalidateSize();window.addEventListener("resize",window._noKingsMapResize,{passive:true});
-        mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:[28,28]});
+        mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:[28,28],maxZoom:5});
         setTimeout(()=>mapLibre&&mapLibre.invalidateSize({pan:false}),250);
         setTimeout(()=>mapLibre&&mapLibre.invalidateSize({pan:false}),900);
       }catch(error){
