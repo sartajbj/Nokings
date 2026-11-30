@@ -245,7 +245,7 @@
           .on("keydown",(event,d)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectMapState(d);}});
         mapZoom=1;mapPan={x:0,y:0};updateMapTransform();
         const controls=document.createElement("div");controls.className="vector-map-controls";
-        [["＋","Zoom in"],["−","Zoom out"],["↺","Reset map view"]].forEach(([label,title],index)=>{const button=document.createElement("button");button.type="button";button.textContent=label;button.title=title;button.setAttribute("aria-label",title);button.addEventListener("click",()=>{if(index===2){mapZoom=1;mapPan={x:0,y:0};}else{const next=Math.max(1,Math.min(5,mapZoom*(index===0?1.35:1/1.35)));mapZoom=next;}updateMapTransform();});controls.appendChild(button);});
+        [["＋","Zoom in"],["−","Zoom out"],["↺","Reset map view"]].forEach(([label,title],index)=>{const button=document.createElement("button");button.type="button";button.textContent=label;button.title=title;button.setAttribute("aria-label",title);button.addEventListener("click",()=>{if(index===2){mapZoom=1;mapPan={x:0,y:0};}else{const next=Math.max(1,Math.min(5,mapZoom*(index===0?1.35:1/1.35)));const rect=mapStageElement.getBoundingClientRect(),cx=rect.width/2,cy=rect.height/2,ratio=next/mapZoom;mapPan={x:cx-(cx-mapPan.x)*ratio,y:cy-(cy-mapPan.y)*ratio};mapZoom=next;}updateMapTransform();});controls.appendChild(button);});
         canvas.appendChild(controls);
         mapSvg.on("click",closeMapPopup);
         let dragStart=null;
