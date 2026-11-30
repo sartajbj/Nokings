@@ -313,7 +313,7 @@
         if(!geo||geo.type!=="FeatureCollection"||!Array.isArray(geo.features)||geo.features.length!==50)throw new Error("State boundary service did not return all 50 states.");
         mapFeatures=geo.features;
         canvas.replaceChildren();
-        mapLibre=new maplibregl.Map({container:canvas,style:MAP_STYLE_URL,center:[-96,38],zoom:3.2,minZoom:2,maxZoom:18,attributionControl:true,dragRotate:false,pitchWithRotate:false,renderWorldCopies:false,cooperativeGestures:true});
+        mapLibre=new maplibregl.Map({container:canvas,style:MAP_STYLE_URL,center:[-96,38],zoom:3.2,minZoom:2,maxZoom:18,attributionControl:false,dragRotate:false,pitchWithRotate:false,renderWorldCopies:false,cooperativeGestures:true});
         mapLibre.addControl(new maplibregl.NavigationControl({showCompass:false,visualizePitch:false}),"top-left");
         mapLibre.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:"OpenFreeMap · OpenMapTiles · OpenStreetMap contributors"}),"bottom-right");
         const actions=document.createElement("div");actions.className="maplibre-actions";
@@ -326,12 +326,13 @@
         mapLibre.on("load",()=>{
           mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:0});
           mapLibre.addSource("us-states",{type:"geojson",data:geo});
+          const pinCanvas=document.createElement("canvas");pinCanvas.width=40;pinCanvas.height=48;const pinCtx=pinCanvas.getContext("2d");pinCtx.fillStyle="#101d35";pinCtx.strokeStyle="#ffffff";pinCtx.lineWidth=3;pinCtx.beginPath();pinCtx.moveTo(20,45);pinCtx.bezierCurveTo(17,39,3,26,3,17);pinCtx.arc(20,17,17,Math.PI,0,true);pinCtx.bezierCurveTo(37,26,23,39,20,45);pinCtx.closePath();pinCtx.fill();pinCtx.stroke();pinCtx.fillStyle="#ffffff";pinCtx.beginPath();pinCtx.arc(20,17,5.5,0,Math.PI*2);pinCtx.fill();mapLibre.addImage("no-kings-event-pin",pinCanvas,{pixelRatio:2});
           mapLibre.addLayer({id:"state-fill",type:"fill",source:"us-states",paint:{"fill-color":"#dce7f1","fill-opacity":0.14}});
           mapLibre.addLayer({id:"state-outline",type:"line",source:"us-states",paint:{"line-color":"#ffffff","line-width":1.2,"line-opacity":0.95}});
           mapLibre.addSource("public-events",{type:"geojson",data:eventGeoJSON(),cluster:true,clusterRadius:50,clusterMaxZoom:13});
           mapLibre.addLayer({id:"event-clusters",type:"circle",source:"public-events",filter:["has","point_count"],paint:{"circle-color":"#101d35","circle-opacity":0.92,"circle-radius":["step",["get","point_count"],19,10,23,50,28],"circle-stroke-color":"#ffffff","circle-stroke-width":3}});
           mapLibre.addLayer({id:"event-cluster-count",type:"symbol",source:"public-events",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-font":["Open Sans Bold","Arial Unicode MS Bold"],"text-size":12},paint:{"text-color":"#ffffff"}});
-          mapLibre.addLayer({id:"event-points",type:"symbol",source:"public-events",filter:["!",["has","point_count"]],layout:{"icon-image":"marker-15","icon-size":1.35,"icon-allow-overlap":true,"icon-anchor":"bottom"},paint:{"icon-color":"#101d35"}});
+          mapLibre.addLayer({id:"event-points",type:"symbol",source:"public-events",filter:["!",["has","point_count"]],layout:{"icon-image":"no-kings-event-pin","icon-size":0.8,"icon-allow-overlap":true,"icon-anchor":"bottom"},paint:{"icon-color":"#101d35"}});
           mapLibre.on("click","event-clusters",event=>{
             const feature=mapLibre.queryRenderedFeatures(event.point,{layers:["event-clusters"]})[0];if(!feature)return;
             mapLibre.getSource("public-events").getClusterExpansionZoom(feature.properties.cluster_id,(error,zoom)=>{if(!error)mapLibre.easeTo({center:feature.geometry.coordinates,zoom});});
