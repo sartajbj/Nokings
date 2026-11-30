@@ -254,7 +254,7 @@
         if(!geo||geo.type!=="FeatureCollection"||!Array.isArray(geo.features)||geo.features.length!==50)throw new Error("The state boundary service did not return all 50 states.");
         mapFeatures=geo.features;
         canvas.replaceChildren();closeMapPopup();
-        leafletMap=L.map(canvas,{zoomControl:false,scrollWheelZoom:true,minZoom:3,maxZoom:18,maxBounds:[[-5,-180],[75,-45]],maxBoundsViscosity:.72,preferCanvas:true});
+        leafletMap=L.map(canvas,{zoomControl:false,scrollWheelZoom:true,minZoom:3,maxZoom:18,maxBounds:[[17,-170],[72,-60]],maxBoundsViscosity:.85,preferCanvas:true});
         leafletMap.fitBounds([[24.5,-125],[49.5,-66.5]],{padding:[12,12]});
         L.control.zoom({position:"topleft"}).addTo(leafletMap);
         const ResetControl=L.Control.extend({options:{position:"topleft"},onAdd:function(){
@@ -262,27 +262,34 @@
           L.DomEvent.disableClickPropagation(button);L.DomEvent.on(button,"click",()=>leafletMap.fitBounds([[24.5,-125],[49.5,-66.5]],{padding:[12,12]}));return button;
         }});
         leafletMap.addControl(new ResetControl());
-        // Use Esri's street basemap first. The previous CARTO layer was returning a
-        // malformed image tile on some connections (the blue/yellow rectangle).
+        // Clean street basemap with automatic fallbacks. CARTO Positron is the
+        // requested light style; OSM and Esri are fallbacks if a provider is blocked.
         const tileProviders=[
-          {url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",options:{maxZoom:19,attribution:'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},
-          {url:"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",options:{subdomains:"abc",maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}}
+          {url:"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",options:{subdomains:"abcd",maxZoom:20,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'}},
+          {url:"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",options:{subdomains:"abc",maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},
+          {url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",options:{maxZoom:19,attribution:'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, HERE, Garmin, USGS, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}}
         ];
-        let tileProviderIndex=0;
+        let tileProviderIndex=0,tileProviderTimer=null;
         const useTileProvider=()=>{
+          if(tileProviderTimer)clearTimeout(tileProviderTimer);
           if(baseTileLayer&&leafletMap.hasLayer(baseTileLayer))leafletMap.removeLayer(baseTileLayer);
           const provider=tileProviders[tileProviderIndex];
-          baseTileLayer=L.tileLayer(provider.url,{...provider.options,errorTileUrl:"",keepBuffer:2,updateWhenIdle:true});
+          baseTileLayer=L.tileLayer(provider.url,{...provider.options,errorTileUrl:"",keepBuffer:3,updateWhenIdle:true,updateWhenZooming:false});
           let errors=0,loaded=0,switched=false;
-          baseTileLayer.on("tileload",()=>{loaded++;});
-          baseTileLayer.on("tileerror",()=>{
-            errors++;
-            // A single missing edge tile should not discard a mostly working basemap.
-            if(!switched&&errors>=3&&loaded===0&&tileProviderIndex<tileProviders.length-1){
-              switched=true;tileProviderIndex++;useTileProvider();
+          const tryFallback=()=>{
+            if(switched||loaded>0)return;
+            switched=true;
+            if(tileProviderIndex<tileProviders.length-1){tileProviderIndex++;useTileProvider();}
+            else{
+              tileFallbackUsed=true;
+              mapStatus.hidden=false;
+              mapStatus.textContent="Street map tiles are blocked or unavailable on this connection. The state selector, verified event list and saved-coordinate pins remain available.";
             }
-          });
+          };
+          baseTileLayer.on("tileload",()=>{loaded++;if(tileProviderTimer){clearTimeout(tileProviderTimer);tileProviderTimer=null;}});
+          baseTileLayer.on("tileerror",()=>{errors++;if(errors>=3&&loaded===0)tryFallback();});
           baseTileLayer.addTo(leafletMap);
+          tileProviderTimer=setTimeout(()=>{if(loaded===0)tryFallback();},6500);
         };
         tileFallbackUsed=false;
         useTileProvider();
