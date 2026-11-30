@@ -63,6 +63,14 @@
     .map-popup-shell{position:absolute;inset:0;z-index:8;pointer-events:none}
     .map-popup-shell[hidden]{display:none}
     .map-popup-card{position:absolute;width:min(290px,calc(100% - 24px));padding:17px 42px 16px 17px;background:#fff;border:1px solid #dce3eb;border-radius:14px;box-shadow:0 12px 34px rgba(16,29,53,.22);pointer-events:auto}
+
+    .map-legend{position:absolute;z-index:4;left:12px;bottom:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;max-width:calc(100% - 24px);padding:7px 10px;border:1px solid #d8e0e9;border-radius:10px;background:rgba(255,255,255,.96);box-shadow:0 2px 9px rgba(16,29,53,.13);font-size:10px;color:#34445b}
+    .map-legend-pin,.map-legend-selected{display:inline-block;width:11px;height:11px;border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#101d35;box-shadow:0 0 0 1px #647187}
+    .map-legend-selected{background:#d62839}
+    .map-legend-cluster{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#101d35;color:#fff;font-size:9px;font-weight:800}
+    .maplibregl-map{width:100%;height:100%}.maplibregl-canvas{outline:none}
+    .map-status:not([hidden]){display:block}
+    @media(max-width:520px){.map-legend{left:8px;bottom:8px;gap:5px;font-size:9px;padding:6px 8px}.map-legend-pin,.map-legend-selected{width:9px;height:9px}}
     .map-popup-title{display:block;color:#101d35;font-size:15px;line-height:1.35;margin-bottom:9px}
     .map-popup-meta{color:#647187;font-size:12px;margin:5px 0}
     .map-popup-verified{color:#176b50;font-size:12px;font-weight:800;margin:8px 0}
@@ -149,7 +157,7 @@
     <section class="section" id="usa-map">
       <div class="sectionhead"><div><span class="kicker">Explore by location</span><h2>Find events across the United States</h2><p>Select a state on the map or browse the latest verified public listings.</p></div></div>
       <div class="explorer">
-        <div class="card mapcard"><div class="maptoolbar"><strong>Interactive U.S. map</strong><span>Choose a state to explore</span></div><div class="map-stage" id="map-stage"><div id="usa-map-canvas" role="region" aria-label="Interactive street map of the United States with state boundaries and verified public event locations"></div></div><p class="muted map-status" id="map-status" role="status" hidden></p><div class="state-fallback"><label for="state-select">Or choose a state</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>State boundaries: U.S. Census Bureau TIGERweb.</span><span>Alaska &amp; Hawaii included</span></div></div>
+        <div class="card mapcard"><div class="maptoolbar"><strong>Interactive U.S. map</strong><span>Choose a state to explore</span></div><div class="map-stage" id="map-stage"><div id="usa-map-canvas" role="region" aria-label="Interactive street map of the United States with state boundaries, roads, place labels and verified public event locations"></div><div class="map-legend" aria-label="Map legend"><span class="map-legend-pin"></span> Verified event <span class="map-legend-cluster">3</span> Multiple events <span class="map-legend-selected"></span> Selected event</div></div><p class="muted map-status" id="map-status" role="status" hidden></p><div class="state-fallback"><label for="state-select">Or choose a state</label><select id="state-select"><option value="">Select a state</option></select></div><div class="mapfoot"><span>State boundaries: U.S. Census Bureau TIGERweb.</span><span>Alaska &amp; Hawaii included</span></div></div>
         <aside class="card sidepanel" id="find-events" aria-live="polite"><div class="panel-heading"><div><span class="kicker">Upcoming listings</span><h3>Upcoming No Kings protests</h3></div><a href="/archive/">Past events →</a></div><p>Public events with a traceable source and verified status.</p><div id="event-results" class="event-results"><div class="eventempty"><div class="emptyicon" aria-hidden="true">⌕</div><h3>Loading verified event directory…</h3><p>Only source-checked public listings are displayed.</p></div></div></aside>
       </div>
     </section>
@@ -258,15 +266,21 @@
       document.getElementById("find-events").scrollIntoView({behavior:"smooth",block:"start"});
     }
     states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});
-    stateSelect.addEventListener("change",()=>{if(!stateSelect.value){mapEventFilterState="";loadEvents();if(mapLibre)mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:500});return;}selectState(stateSelect.value);});
+    stateSelect.addEventListener("change",()=>{if(!stateSelect.value){mapEventFilterState="";loadEvents();if(mapLibre){mapLibre.setPaintProperty("state-fill","fill-color","#dce7f1");mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:500});}return;}selectState(stateSelect.value);});
     function loadMapLibreAssets(){
       return new Promise((resolve,reject)=>{
         if(window.maplibregl){resolve();return;}
-        const css="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css";
-        if(!document.querySelector('link[data-maplibre-css]')){const link=document.createElement("link");link.rel="stylesheet";link.href=css;link.dataset.maplibreCss="1";document.head.appendChild(link);}
-        const script=document.createElement("script");script.src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js";script.async=true;
-        script.onload=()=>window.maplibregl?resolve():reject(new Error("MapLibre did not initialize."));
+        const base="https://unpkg.com/maplibre-gl@5.6.1/dist/";
+        let cssReady=!!document.querySelector('link[data-maplibre-css][data-loaded="true"]');
+        let jsReady=false,settled=false;
+        const finish=()=>{if(settled)return;if(jsReady&&cssReady){settled=true;resolve();}};
+        let link=document.querySelector('link[data-maplibre-css]');
+        if(!link){link=document.createElement("link");link.rel="stylesheet";link.href=base+"maplibre-gl.css";link.dataset.maplibreCss="1";document.head.appendChild(link);}
+        if(!cssReady){link.addEventListener("load",()=>{link.dataset.loaded="true";cssReady=true;finish();},{once:true});link.addEventListener("error",()=>reject(new Error("MapLibre stylesheet could not load.")),{once:true});}
+        const script=document.createElement("script");script.src=base+"maplibre-gl.js";script.async=true;
+        script.onload=()=>{jsReady=!!window.maplibregl;if(!jsReady)reject(new Error("MapLibre did not initialize."));else finish();};
         script.onerror=()=>reject(new Error("MapLibre library could not load."));document.head.appendChild(script);
+        setTimeout(()=>{if(!settled)reject(new Error("MapLibre assets timed out."));},15000);
       });
     }
     function eventGeoJSON(){
@@ -323,13 +337,18 @@
           addMapAction("Show Alaska","AK",()=>mapLibre.fitBounds([[-179,51],[-129,72]],{padding:24,duration:650})),
           addMapAction("Show Hawaii","HI",()=>mapLibre.fitBounds([[-161,18],[-154,23]],{padding:24,duration:650}))
         );canvas.appendChild(actions);
-        mapLibre.on("error",event=>{console.warn("MapLibre map error:",event.error||event);});
+        let mapTileErrors=0,mapRendered=false;
+        mapLibre.on("error",event=>{
+          mapTileErrors++;console.warn("MapLibre resource error:",event.error||event);
+          if(!mapRendered&&mapTileErrors>=3){mapStatus.hidden=false;mapStatus.textContent="The street map is having trouble loading map tiles. You can still browse the verified event list and choose a state below."; }
+        });
         mapLibre.on("load",()=>{
           mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:0});
           mapLibre.addSource("us-states",{type:"geojson",data:geo});
           const makePin=(id,color)=>{const pinCanvas=document.createElement("canvas");pinCanvas.width=40;pinCanvas.height=48;const pinCtx=pinCanvas.getContext("2d");pinCtx.fillStyle=color;pinCtx.strokeStyle="#ffffff";pinCtx.lineWidth=3;pinCtx.beginPath();pinCtx.moveTo(20,45);pinCtx.bezierCurveTo(17,39,3,26,3,17);pinCtx.arc(20,17,17,Math.PI,0,true);pinCtx.bezierCurveTo(37,26,23,39,20,45);pinCtx.closePath();pinCtx.fill();pinCtx.stroke();pinCtx.fillStyle="#ffffff";pinCtx.beginPath();pinCtx.arc(20,17,5.5,0,Math.PI*2);pinCtx.fill();mapLibre.addImage(id,pinCanvas,{pixelRatio:2});};makePin("no-kings-event-pin","#101d35");makePin("no-kings-selected-pin","#d62839");
           mapLibre.addLayer({id:"state-fill",type:"fill",source:"us-states",paint:{"fill-color":"#dce7f1","fill-opacity":0.14}});
           mapLibre.addLayer({id:"state-outline",type:"line",source:"us-states",paint:{"line-color":"#ffffff","line-width":1.2,"line-opacity":0.95}});
+          mapLibre.addLayer({id:"state-labels",type:"symbol",source:"us-states",layout:{"text-field":["get","STATE_ABBR"],"text-font":["Open Sans Semibold","Arial Unicode MS Regular"],"text-size":["interpolate",["linear"],["zoom"],2,9,5,13,8,15],"text-allow-overlap":false,"text-ignore-placement":false},paint:{"text-color":"#26364d","text-halo-color":"#ffffff","text-halo-width":1.5,"text-halo-blur":0.3}});
           mapLibre.addSource("public-events",{type:"geojson",data:eventGeoJSON(),cluster:true,clusterRadius:50,clusterMaxZoom:13});
           mapLibre.addLayer({id:"event-clusters",type:"circle",source:"public-events",filter:["has","point_count"],paint:{"circle-color":"#101d35","circle-opacity":0.92,"circle-radius":["step",["get","point_count"],19,10,23,50,28],"circle-stroke-color":"#ffffff","circle-stroke-width":3}});
           mapLibre.addLayer({id:"event-cluster-count",type:"symbol",source:"public-events",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-font":["Open Sans Bold","Arial Unicode MS Bold"],"text-size":12},paint:{"text-color":"#ffffff"}});
@@ -349,13 +368,22 @@
           });
           ["event-clusters","event-points","state-fill"].forEach(layer=>mapLibre.on("mouseenter",layer,()=>mapLibre.getCanvas().style.cursor="pointer"));
           ["event-clusters","event-points","state-fill"].forEach(layer=>mapLibre.on("mouseleave",layer,()=>mapLibre.getCanvas().style.cursor=""));
-          renderMapLibreMarkers();mapStatus.hidden=true;
+          renderMapLibreMarkers();
+          mapStatus.hidden=false;mapStatus.textContent="Loading U.S. streets, place labels and state boundaries…";
+          mapLibre.once("idle",()=>{
+            mapRendered=true;mapStatus.hidden=true;canvas.classList.remove("map-failed");
+          });
           requestAnimationFrame(()=>mapLibre?.resize());
           if(window._noKingsMapResize)window.removeEventListener("resize",window._noKingsMapResize);
           window._noKingsMapResize=()=>mapLibre?.resize();window.addEventListener("resize",window._noKingsMapResize,{passive:true});
         });
         mapLibre.on("style.load",()=>{if(mapLibre&&mapLibre.isStyleLoaded())renderMapLibreMarkers();});
-        setTimeout(()=>{if(mapStatus.hidden===false)return;if(!mapLibre||!mapLibre.isStyleLoaded()){mapStatus.hidden=false;mapStatus.textContent="The street map could not load on this connection. Use the state selector and verified event list below; no event locations are fabricated.";canvas.classList.add("map-failed");}},12000);
+        setTimeout(()=>{
+          if(mapRendered)return;
+          mapStatus.hidden=false;
+          mapStatus.textContent="The detailed street map did not finish loading. Try refreshing or use the state selector and verified event list below. Event locations are never guessed.";
+          canvas.classList.add("map-failed");
+        },18000);
       }catch(error){
         console.error("Interactive MapLibre map failed:",error);canvas.replaceChildren();canvas.classList.add("map-failed");mapStatus.hidden=false;
         mapStatus.textContent="The interactive street map is unavailable right now. Use the state selector and verified event list below.";
