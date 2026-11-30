@@ -96,6 +96,16 @@
     .map-status:not([hidden]){display:block!important}
     @media(max-width:760px){.map-stage{height:440px!important;min-height:440px!important}#usa-map-canvas{min-height:440px}}
     @media(max-width:420px){.map-stage{height:410px!important;min-height:410px!important}#usa-map-canvas{min-height:410px}}
+    /* Event-map visual polish: clear clusters, selected pin and readable source popup */
+    #usa-map-canvas .event-pin-selected{background:#c83d48;box-shadow:0 3px 10px rgba(200,61,72,.42)}
+    #usa-map-canvas .marker-cluster{background:rgba(16,29,53,.20)!important;border:1px solid rgba(16,29,53,.12)}
+    #usa-map-canvas .marker-cluster span{width:34px;height:34px;margin:4px;border:2px solid #fff;background:#101d35;color:#fff;font-size:12px;font-weight:850;box-shadow:0 2px 8px rgba(16,29,53,.24)}
+    #usa-map-canvas .map-popup-date{color:#c83d48;font-size:12px;font-weight:850;margin-bottom:7px}
+    #usa-map-canvas .map-popup-meta{color:#647187;font-size:12px;line-height:1.5;margin:5px 0}
+    #usa-map-canvas .map-popup-verified{color:#176b50;font-size:12px;font-weight:800;margin:9px 0}
+    #usa-map-canvas .map-popup-link{display:flex;justify-content:center;text-align:center;background:#101d35;border-radius:9px;padding:10px 13px}
+    @media(max-width:420px){#usa-map-canvas .leaflet-popup-content{min-width:175px}}
+
 </style>
 </head>
 <body id="top">
@@ -209,15 +219,16 @@
       await loadExternalScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",()=>!!window.L);
       await loadExternalScript("https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js",()=>!!window.L?.markerClusterGroup);
     }
-    function eventPinIcon(){
-      return L.divIcon({className:"event-marker-icon",html:'<span class="event-pin" aria-hidden="true"></span>',iconSize:[30,38],iconAnchor:[15,37],popupAnchor:[0,-34]});
+    function eventPinIcon(selected=false){
+      return L.divIcon({className:"event-marker-icon",html:'<span class="event-pin'+(selected?' event-pin-selected':'')+'" aria-hidden="true"></span>',iconSize:[30,38],iconAnchor:[15,37],popupAnchor:[0,-34]});
     }
     function eventPopupContent(ev){
       const box=document.createElement("div");
       const title=addText(box,"strong",ev.title,"map-popup-title");
-      addText(box,"div",ev.starts_at?new Date(ev.starts_at).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:ev.timezone||undefined}):"Date/time not provided","map-popup-meta");
-      addText(box,"div",(ev.city||"")+(ev.city?", ":"")+stateName(ev.state_code),"map-popup-meta");
-      addText(box,"div","✓ Verified public event","map-popup-verified");
+      addText(box,"div",ev.starts_at?new Date(ev.starts_at).toLocaleString("en-US",{weekday:"short",day:"numeric",month:"short",timeStyle:"short",timeZone:ev.timezone||undefined}):"Date/time not provided","map-popup-date");
+      addText(box,"div",[ev.city,stateName(ev.state_code),ev.venue].filter(Boolean).join(" · "),"map-popup-meta");
+      const checked=ev.last_checked_at||ev.checked_at||ev.updated_at;
+      addText(box,"div","✓ Verified public event"+(checked?" · checked "+new Date(checked).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"}):""),"map-popup-verified");
       if(ev.source_url){const link=addText(box,"a","Open original source","map-popup-link");link.href=ev.source_url;link.target="_blank";link.rel="noopener noreferrer";}
       return box;
     }
@@ -229,7 +240,9 @@
         const lat=Number(ev.latitude),lon=Number(ev.longitude);
         if(ev.latitude===null||ev.longitude===null||ev.latitude===""||ev.longitude===""||!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180)return;
         const marker=L.marker([lat,lon],{icon,title:ev.title,alt:ev.title});
-        marker.bindPopup(eventPopupContent(ev),{maxWidth:290,autoPan:true,closeButton:true});
+        marker.bindPopup(eventPopupContent(ev),{maxWidth:310,autoPan:true,closeButton:true});
+        marker.on("popupopen",()=>marker.setIcon(eventPinIcon(true)));
+        marker.on("popupclose",()=>marker.setIcon(icon));
         eventClusterLayer.addLayer(marker);
       });
     }
@@ -265,8 +278,8 @@
         // Clean street basemap with automatic fallbacks. CARTO Positron is the
         // requested light style; OSM and Esri are fallbacks if a provider is blocked.
         const tileProviders=[
+          {url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",options:{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},
           {url:"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",options:{subdomains:"abcd",maxZoom:20,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'}},
-          {url:"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",options:{subdomains:"abc",maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},
           {url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",options:{maxZoom:19,attribution:'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, HERE, Garmin, USGS, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}}
         ];
         let tileProviderIndex=0,tileProviderTimer=null;
