@@ -210,7 +210,7 @@
 
     const mapStatus=document.getElementById("map-status"),stateSelect=document.getElementById("state-select"),results=document.getElementById("event-results");
     const stateName=code=>(states.find(s=>s[1]===code)||["",code])[0];
-    let mapEvents=[],mapFeatures=[],mapLibre=null,mapEventFilterState="";
+    let mapEvents=[],mapFeatures=[],mapLibre=null,mapEventFilterState="",selectedMapEventId=null;
     const MAP_STYLE_URL="https://tiles.openfreemap.org/styles/liberty";
     const CONTIGUOUS_BOUNDS=[[-125,24.5],[-66.5,49.5]];
     function addText(parent,tag,value,className){const el=document.createElement(tag);el.textContent=value||"";if(className)el.className=className;parent.appendChild(el);return el;}
@@ -274,7 +274,7 @@
         const lat=Number(ev.latitude),lng=Number(ev.longitude);
         return ev.latitude!==null&&ev.longitude!==null&&ev.latitude!==""&&ev.longitude!==""&&Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
       }).map(ev=>({type:"Feature",geometry:{type:"Point",coordinates:[Number(ev.longitude),Number(ev.latitude)]},properties:{
-        id:String(ev.id),title:String(ev.title||""),city:String(ev.city||""),state_code:String(ev.state_code||""),starts_at:String(ev.starts_at||""),timezone:String(ev.timezone||"UTC"),source_url:String(ev.source_url||""),last_checked_at:String(ev.last_checked_at||ev.updated_at||""),status:String(ev.status||"verified"),venue_name:String(ev.venue_name||"")
+        id:String(ev.id),title:String(ev.title||""),city:String(ev.city||""),state_code:String(ev.state_code||""),starts_at:String(ev.starts_at||""),timezone:String(ev.timezone||"UTC"),source_url:String(ev.source_url||""),last_checked_at:String(ev.last_checked_at||ev.updated_at||""),status:String(ev.status||"verified"),venue_name:String(ev.venue_name||""),selected:String(ev.id)===String(selectedMapEventId)
       }}))};
     }
     function renderMapLibreMarkers(){
@@ -296,6 +296,7 @@
     }
     function focusMapEvent(id){
       if(!mapLibre)return;const ev=mapEvents.find(item=>String(item.id)===String(id));if(!ev||ev.latitude==null||ev.longitude==null)return;
+      selectedMapEventId=String(ev.id);renderMapLibreMarkers();
       mapLibre.flyTo({center:[Number(ev.longitude),Number(ev.latitude)],zoom:12,duration:850});
       const open=()=>{const features=mapLibre.queryRenderedFeatures({layers:["event-points"]}).filter(f=>String(f.properties.id)===String(id));if(features[0])new maplibregl.Popup({closeButton:true,maxWidth:"320px"}).setLngLat(features[0].geometry.coordinates).setDOMContent(eventPopupNode(features[0].properties)).addTo(mapLibre);};
       mapLibre.once("idle",open);
@@ -326,19 +327,20 @@
         mapLibre.on("load",()=>{
           mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:28,duration:0});
           mapLibre.addSource("us-states",{type:"geojson",data:geo});
-          const pinCanvas=document.createElement("canvas");pinCanvas.width=40;pinCanvas.height=48;const pinCtx=pinCanvas.getContext("2d");pinCtx.fillStyle="#101d35";pinCtx.strokeStyle="#ffffff";pinCtx.lineWidth=3;pinCtx.beginPath();pinCtx.moveTo(20,45);pinCtx.bezierCurveTo(17,39,3,26,3,17);pinCtx.arc(20,17,17,Math.PI,0,true);pinCtx.bezierCurveTo(37,26,23,39,20,45);pinCtx.closePath();pinCtx.fill();pinCtx.stroke();pinCtx.fillStyle="#ffffff";pinCtx.beginPath();pinCtx.arc(20,17,5.5,0,Math.PI*2);pinCtx.fill();mapLibre.addImage("no-kings-event-pin",pinCanvas,{pixelRatio:2});
+          const makePin=(id,color)=>{const pinCanvas=document.createElement("canvas");pinCanvas.width=40;pinCanvas.height=48;const pinCtx=pinCanvas.getContext("2d");pinCtx.fillStyle=color;pinCtx.strokeStyle="#ffffff";pinCtx.lineWidth=3;pinCtx.beginPath();pinCtx.moveTo(20,45);pinCtx.bezierCurveTo(17,39,3,26,3,17);pinCtx.arc(20,17,17,Math.PI,0,true);pinCtx.bezierCurveTo(37,26,23,39,20,45);pinCtx.closePath();pinCtx.fill();pinCtx.stroke();pinCtx.fillStyle="#ffffff";pinCtx.beginPath();pinCtx.arc(20,17,5.5,0,Math.PI*2);pinCtx.fill();mapLibre.addImage(id,pinCanvas,{pixelRatio:2});};makePin("no-kings-event-pin","#101d35");makePin("no-kings-selected-pin","#d62839");
           mapLibre.addLayer({id:"state-fill",type:"fill",source:"us-states",paint:{"fill-color":"#dce7f1","fill-opacity":0.14}});
           mapLibre.addLayer({id:"state-outline",type:"line",source:"us-states",paint:{"line-color":"#ffffff","line-width":1.2,"line-opacity":0.95}});
           mapLibre.addSource("public-events",{type:"geojson",data:eventGeoJSON(),cluster:true,clusterRadius:50,clusterMaxZoom:13});
           mapLibre.addLayer({id:"event-clusters",type:"circle",source:"public-events",filter:["has","point_count"],paint:{"circle-color":"#101d35","circle-opacity":0.92,"circle-radius":["step",["get","point_count"],19,10,23,50,28],"circle-stroke-color":"#ffffff","circle-stroke-width":3}});
           mapLibre.addLayer({id:"event-cluster-count",type:"symbol",source:"public-events",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-font":["Open Sans Bold","Arial Unicode MS Bold"],"text-size":12},paint:{"text-color":"#ffffff"}});
-          mapLibre.addLayer({id:"event-points",type:"symbol",source:"public-events",filter:["!",["has","point_count"]],layout:{"icon-image":"no-kings-event-pin","icon-size":0.8,"icon-allow-overlap":true,"icon-anchor":"bottom"},paint:{"icon-color":"#101d35"}});
+          mapLibre.addLayer({id:"event-points",type:"symbol",source:"public-events",filter:["!",["has","point_count"]],layout:{"icon-image":["case",["==",["get","selected"],true],"no-kings-selected-pin","no-kings-event-pin"],"icon-size":["case",["==",["get","selected"],true],1,0.8],"icon-allow-overlap":true,"icon-anchor":"bottom"},paint:{"icon-color":"#101d35"}});
           mapLibre.on("click","event-clusters",event=>{
             const feature=mapLibre.queryRenderedFeatures(event.point,{layers:["event-clusters"]})[0];if(!feature)return;
             mapLibre.getSource("public-events").getClusterExpansionZoom(feature.properties.cluster_id,(error,zoom)=>{if(!error)mapLibre.easeTo({center:feature.geometry.coordinates,zoom});});
           });
           mapLibre.on("click","event-points",event=>{
             const feature=event.features&&event.features[0];if(!feature)return;
+            selectedMapEventId=String(feature.properties.id);renderMapLibreMarkers();
             new maplibregl.Popup({closeButton:true,maxWidth:"320px"}).setLngLat(feature.geometry.coordinates).setDOMContent(eventPopupNode(feature.properties)).addTo(mapLibre);
           });
           mapLibre.on("click","state-fill",event=>{
