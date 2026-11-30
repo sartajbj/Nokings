@@ -106,7 +106,7 @@ Publishing requires an explicit source-confirmation flag and a valid HTTPS sourc
 
 ## Map data and attribution
 
-The interactive map uses Esri's USA States Generalized ArcGIS FeatureServer GeoJSON endpoint through the same-origin `/api/map-states` Pages Function. The function normalizes state abbreviations, excludes non-state records and fails closed unless it receives exactly 50 state geometries. The browser uses D3 Geo for an Albers USA projection, keyboard-accessible state selection, drag navigation and zoom controls. Source: Esri USA States Generalized. Confirm the upstream service remains available before production launch.
+The homepage map uses Leaflet with a CARTO Positron light basemap, OpenStreetMap fallback tiles, navy verified-event markers and marker clustering. It opens on the contiguous United States, includes a reset control, and keeps the state selector and event directory usable if both tile providers fail. Event pins are generated only from verified future records returned by `/api/events`; records without valid coordinates remain visible in the event list but are not assigned invented map locations. Attribution for OpenStreetMap and CARTO is shown on the map.
 
 ## Additional public pages
 
