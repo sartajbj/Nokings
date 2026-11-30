@@ -213,7 +213,6 @@
         const refreshSize=()=>{
           if(!usaMap)return;
           usaMap.invalidateSize({pan:false,animate:false});
-          usaMap.fitBounds(usBounds,{padding:[8,8],animate:false});
         };
         requestAnimationFrame(()=>requestAnimationFrame(refreshSize));
         window.addEventListener("load",refreshSize,{once:true});
