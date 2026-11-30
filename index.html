@@ -186,7 +186,7 @@
     }
     function renderMapMarkers(){
       if(!mapLayer||!mapProjection)return;
-      mapLayer.selectAll(".event-marker-group").remove();
+      mapLayer.selectAll(".event-marker-layer").remove();
       const positioned=mapEvents.map(ev=>({ev,point:mapEventCoordinates(ev)})).filter(item=>item.point);
       const groups=[];
       positioned.forEach(item=>{
@@ -201,8 +201,8 @@
       groupsSel.append("path").attr("class","event-pin-shape").attr("d","M0,-18 C-11,-18 -18,-10 -18,0 C-18,12 0,29 0,29 C0,29 18,12 18,0 C18,-10 11,-18 0,-18 Z");
       groupsSel.append("circle").attr("class","event-pin-dot").attr("cy","0").attr("r","5");
       groupsSel.filter(d=>d.items.length>1).append("text").attr("class","event-cluster-count").attr("y","-27").text(d=>d.items.length);
-      groupsSel.on("click",function(event,d){event.stopPropagation();const point=d3.pointer(event,mapStageElement);if(d.items.length===1){showMapPopup(d.items[0].ev,{x:d.x,y:d.y});}else{const list=d.items.map(item=>item.ev);showClusterPopup(list,{x:d.x,y:d.y});}})
-        .on("keydown",function(event,d){if(event.key==="Enter"||event.key===" "){event.preventDefault();if(d.items.length===1)showMapPopup(d.items[0].ev,{x:d.x,y:d.y});else showClusterPopup(d.items.map(item=>item.ev),{x:d.x,y:d.y});}});
+      groupsSel.on("click",function(event,d){event.stopPropagation();const point={x:d.x*mapZoom+mapPan.x,y:d.y*mapZoom+mapPan.y};if(d.items.length===1){showMapPopup(d.items[0].ev,point);}else{const list=d.items.map(item=>item.ev);showClusterPopup(list,point);}})
+        .on("keydown",function(event,d){if(event.key==="Enter"||event.key===" "){event.preventDefault();const point={x:d.x*mapZoom+mapPan.x,y:d.y*mapZoom+mapPan.y};if(d.items.length===1)showMapPopup(d.items[0].ev,point);else showClusterPopup(d.items.map(item=>item.ev),point);}});
     }
     const mapStageElement=document.getElementById("map-stage");
     function showClusterPopup(events,point){
@@ -219,9 +219,9 @@
       mapLayer?.selectAll(".state-shape").classed("is-selected",d=>(d.properties.STATE_ABBR||d.properties.STUSPS)===code);
     }
     async function loadD3Geo(){
-      if(window.d3?.geoAlbersUsa)return;
-      await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js";script.async=true;script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error("The vector map library could not load."));};document.head.appendChild(script);});
-      if(!window.d3?.geoAlbersUsa)throw new Error("The vector map library is unavailable.");
+      if(window.d3?.geoAlbersUsa&&window.d3?.select)return;
+      await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js";script.async=true;script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error("The vector map library could not load."));};document.head.appendChild(script);});
+      if(!window.d3?.geoAlbersUsa||!window.d3?.select)throw new Error("The vector map library is unavailable.");
     }
     async function loadUsMap(){
       const canvas=document.getElementById("usa-map-canvas");if(!canvas||!mapStatus)return;
