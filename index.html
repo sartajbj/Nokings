@@ -371,6 +371,10 @@
           renderMapLibreMarkers();
           mapStatus.hidden=false;mapStatus.textContent="Loading U.S. streets, place labels and state boundaries…";
           mapLibre.once("idle",()=>{
+            if(mapTileErrors>=3){
+              mapStatus.hidden=false;mapStatus.textContent="The map frame opened, but its street tiles are failing to load. Use the state selector and verified event list while the map service is unavailable.";
+              canvas.classList.add("map-failed");return;
+            }
             mapRendered=true;mapStatus.hidden=true;canvas.classList.remove("map-failed");
           });
           requestAnimationFrame(()=>mapLibre?.resize());
