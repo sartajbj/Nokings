@@ -360,23 +360,49 @@
     states.forEach(([name,code])=>{const option=document.createElement("option");option.value=code;option.textContent=name;stateSelect.appendChild(option);});
     stateSelect.addEventListener("change",()=>{if(!stateSelect.value){mapEventFilterState="";loadEvents();if(mapLibre){if(stateLayer)stateLayer.setStyle({color:"#ffffff",weight:1.4,opacity:.95,fillColor:"#dce7f1",fillOpacity:.12});mapLibre.fitBounds(CONTIGUOUS_BOUNDS,{padding:[24,24]});}return;}selectState(stateSelect.value);});
     async function loadLeafletAssets(){
-      const addStyle=(href,key)=>new Promise((resolve,reject)=>{
-        if(document.querySelector('link[data-map-style="'+key+'"]')){resolve();return;}
-        const link=document.createElement("link");link.rel="stylesheet";link.href=href;link.dataset.mapStyle=key;
-        link.onload=resolve;link.onerror=()=>reject(new Error("Map stylesheet failed: "+key));document.head.appendChild(link);
+      const loadStyle=href=>new Promise((resolve,reject)=>{
+        const link=document.createElement("link");link.rel="stylesheet";link.href=href;
+        link.onload=()=>resolve(link);link.onerror=()=>{link.remove();reject(new Error("Stylesheet unavailable: "+href));};
+        document.head.appendChild(link);
       });
-      const addScript=src=>new Promise((resolve,reject)=>{
-        const script=document.createElement("script");script.src=src;script.async=false;
-        script.onload=resolve;script.onerror=()=>reject(new Error("Map script failed: "+src));document.head.appendChild(script);
+      const loadScript=src=>new Promise((resolve,reject)=>{
+        const script=document.createElement("script");script.src=src;script.async=true;
+        script.onload=()=>resolve(script);script.onerror=()=>{script.remove();reject(new Error("Script unavailable: "+src));};
+        document.head.appendChild(script);
       });
-      await Promise.all([
-        addStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","leaflet"),
-        addStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css","cluster"),
-        addStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css","cluster-default")
+      const firstWorking=async loaders=>{
+        let lastError;
+        for(const load of loaders){try{return await load();}catch(error){lastError=error;}}
+        throw lastError||new Error("All map asset providers failed.");
+      };
+      if(!window.L){
+        await firstWorking([
+          ()=>loadScript("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"),
+          ()=>loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"),
+          ()=>loadScript("https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js")
+        ]);
+      }
+      await firstWorking([
+        ()=>loadStyle("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"),
+        ()=>loadStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"),
+        ()=>loadStyle("https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css")
       ]);
-      if(!window.L)await addScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js");
-      if(!L.markerClusterGroup)await addScript("https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js");
-      if(!window.L||!L.markerClusterGroup)throw new Error("Leaflet marker clustering did not initialize.");
+      if(!L.markerClusterGroup){
+        await firstWorking([
+          ()=>loadScript("https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"),
+          ()=>loadScript("https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"),
+          ()=>loadScript("https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js")
+        ]);
+      }
+      await firstWorking([
+        ()=>loadStyle("https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"),
+        ()=>loadStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css")
+      ]);
+      await firstWorking([
+        ()=>loadStyle("https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"),
+        ()=>loadStyle("https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css")
+      ]);
+      if(!window.L||!L.markerClusterGroup)throw new Error("Leaflet map libraries did not initialize.");
     }
     const CONTIGUOUS_BOUNDS=[ [24.5,-125], [49.5,-66.5] ];
     let eventMarkerLayer=null,stateLayer=null;
